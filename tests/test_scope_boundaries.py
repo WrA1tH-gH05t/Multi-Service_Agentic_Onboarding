@@ -172,3 +172,45 @@ class TestScopeBoundaries:
             "and proof of address. Processing takes 1-2 business days."
         )
         assert is_out_of_scope_reply(docintake_reply) is False
+
+    # 9. SPA Unrecognized Service Tests
+    @pytest.mark.parametrize("query", [
+        "onboard me on to a spa",
+        "spa",
+        "tell me about spa",
+        "can i apply for spa",
+    ])
+    def test_spa_is_not_recognized(self, query):
+        cat, reason, special = ScopeClassifier.classify(query)
+        assert cat == "OUT_OF_SCOPE"
+        assert "spa isn't recognized" in special
+
+    # 10. Basic Registration single-token alias
+    def test_basic_alias_is_in_scope(self):
+        cat, reason, special = ScopeClassifier.classify("basic")
+        assert cat == "IN_SCOPE"
+
+    def test_service_catalog_matches_basic(self):
+        from services.service_catalog import ServiceCatalogue
+        catalog = ServiceCatalogue()
+        status, svc = catalog.match_service("basic")
+        assert svc is not None
+        assert svc.service_id == "basic_registration"
+        faq_ans, _ = catalog.answer_faq("basic")
+        assert "Basic Registration" in faq_ans
+
+    @pytest.mark.asyncio
+    async def test_chat_spa_and_basic_responses(self):
+        from app.routes.chat_message import chat, ChatMessage, get_state
+        from services.service_catalog import ServiceCatalogue
+        state = get_state()
+        state["catalog"] = ServiceCatalogue()
+
+        # SPA response test
+        res_spa = await chat(ChatMessage(query="onboard me on to a spa"))
+        assert "spa isn't recognized" in res_spa.response
+
+        # Basic response test
+        res_basic = await chat(ChatMessage(query="basic"))
+        assert res_basic.matched_service == "basic_registration"
+        assert res_basic.intent == "apply"

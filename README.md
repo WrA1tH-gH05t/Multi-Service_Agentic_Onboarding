@@ -1,6 +1,13 @@
-|Multi-Service Agentic Onboarding System v2.0|
-|A conversational agent that guides customers through sign up, document upload, and verification across multiple services — now with **vision AI** for direct image understanding and structured field extraction.|
+|Multi-Service Agentic Onboarding System v2.5.4|
+|A conversational agent that guides customers through sign up, document upload, and verification across multiple services — now with vision AI for direct image understanding and structured field extraction.|
 |Built for fully on-premise deployment with Docker Desktop. Runs on consumer GPUs (RTX 4060 Laptop).|
+
+## 📌 Release v2.5.4 Patch Updates
+
+- **Dependency Harmonization**: Replaced strict `==` pins in `requirements.txt` with compatible semver ranges (`sqlalchemy>=2.0,<3.0`, `pydantic>=2.5.2,<3.0`, `PyMuPDF>=1.23.0,<2.0`, `docling>=2.0.0`, etc.) to prevent environment clashing.
+- **Service Scope Guardrails**: Added explicit handling for unrecognized service inquiries like "spa" so the assistant cleanly replies that the service is not recognized.
+- **Direct Service Alias Resolution**: Configured single-token service aliases so responding with "basic" directly resolves to Basic Registration and advances the application workflow.
+- **Documentation Sanitization**: Cleaned document category guidelines to avoid third-party utility references.
 
 ## 🎯 What This System Does (v2.0 — Vision AI)
 
@@ -324,7 +331,7 @@ When uploading documents or testing the onboarding intake pipeline, adhere to th
   - Driving License (`driving_license`): Front and back of official driver's license.
   - Emirates ID (`emirates_id`): Front and back national identity cards.
   - Passports (`passport`): Main biometric photo page / MRZ data page.
-  - Proof of Address / Tenancy: Ejari contracts, utility bills (DEWA/SEWA).
+  - Proof of Address / Tenancy: Tenancy contracts, utility bills (water and electricity statements).
   - Corporate Documents: Trade licenses, VAT registration certificates.
 - **Allowed File Extensions**:
   - Strictly `.pdf` (standard PDFs and scanned/raster PDF documents).
@@ -342,5 +349,5 @@ When uploading documents or testing the onboarding intake pipeline, adhere to th
 
 ---
 
-**v2.0 — Upgraded to Vision AI with Qwen2.5-VL 7B**
-**Built with ❤️ for learning system design and document processing**
+**v2.5.4 — Upgraded Multi-Service Onboarding Platform**
+**Built for learning system design and document processing**

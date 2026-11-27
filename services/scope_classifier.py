@@ -116,7 +116,7 @@ class ScopeClassifier:
     # 5. Core In-Scope Service, Document, and Platform Domains
     IN_SCOPE_CORE_PATTERNS = [
         # Available and catalog services
-        r"\b(basic\s+registration|premium|cross[\s\-]border|mobility|rental|bank\s+account|insurance|sim\s+registration|loan\s+application|utility\s+connection|tenancy\s+agreement|professional\s+licen[sc]e|vehicle\s+registration|health\s+insurance)\b",
+        r"\b(basic(\s+registration)?|basic\s+reg|premium|cross[\s\-]border|mobility|rental|bank\s+account|insurance|sim\s+registration|loan\s+application|utility\s+connection|tenancy\s+agreement|professional\s+licen[sc]e|vehicle\s+registration|health\s+insurance)\b",
         # Document types
         r"\b(emirates\s+id|national\s+id|passport|driving\s+licen[sc]e|proof\s+of\s+address|utility\s+bill|pay\s+slip|bank\s+statement|tenancy\s+contract)\b",
         # Uploading and submission
@@ -140,7 +140,7 @@ class ScopeClassifier:
 
     # Anchors that indicate legitimate DocIntake domain grounding
     IN_SCOPE_ANCHORS = [
-        r"\b(docintake|service|services|document|documents|doc|docs|id|passport|licen[sc]e|apply|application|onboard|onboarding|verify|verification|validate|validation|upload|uploaded|file|files|status|track|tracking|account|login|register|registration|terms|privacy|policy|child|children|dependent|guardian|minor|profile)\b"
+        r"\b(docintake|service|services|document|documents|doc|docs|id|passport|licen[sc]e|apply|application|onboard|onboarding|verify|verification|validate|validation|upload|uploaded|file|files|status|track|tracking|account|login|register|registration|terms|privacy|policy|child|children|dependent|guardian|minor|profile|basic)\b"
     ]
 
     @classmethod
@@ -156,6 +156,10 @@ class ScopeClassifier:
         for pat in cls.GREETING_PATTERNS:
             if re.search(pat, q):
                 return ("IN_SCOPE", "Conversational courtesy / identity", None)
+
+        # Check for unrecognized service "spa"
+        if re.search(r"\bspa\b", q):
+            return ("OUT_OF_SCOPE", "spa is not recognized", "spa isn't recognized")
 
         # Step 2: Check for mixed intents (DocIntake specific query combined with an out-of-scope query)
         has_docintake_explicit = any(re.search(pat, q) for pat in [

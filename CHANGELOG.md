@@ -1,5 +1,24 @@
 # CHANGELOG — Multi-Service Agentic Onboarding System
 
+## [v2.5.4] — 2026-11-27 (Patch Release: Requirements Conflict Resolution, Service Scope Disambiguation & Alias Matching)
+
+### Patch Updates & Bug Fixes
+- **Requirements Compatibility & Dependency Harmonization**:
+  - Replaced strict exact version pins (`==`) in `requirements.txt` with compatible semver ranges (`>=...,<...`) across core libraries (`httpx`, `fastapi`, `uvicorn`, `pyyaml`, `psycopg2-binary`, `psycopg`, `pydantic`, `python-docx`, `PyMuPDF`, `Pillow`, `minio`).
+  - Added explicit requirements for `sqlalchemy>=2.0,<3.0` and `alembic>=1.12.0,<2.0` to resolve schema migration dependencies and environment conflicts with `docling`.
+  - Removed duplicate `httpx` pin and verified clean non-conflicting resolution.
+- **Unrecognized Service ("SPA") Clarification**:
+  - Prevented internal technical framework documentation (`01_TOOL_AND_FRAMEWORK_SELECTION.md`) from being indexed as user-facing policy context.
+  - Added explicit handling across `ScopeClassifier`, `chat_message` route, and classification engine to immediately return `"spa isn't recognized"` rather than attempting to onboard users onto a Single Page Application.
+- **Service Alias Intent Resolution ("Basic Registration")**:
+  - Added standalone `"basic"` alias mapping in `ServiceCatalogue` and `ScopeClassifier` anchor patterns.
+  - Resolved intent ambiguity when users answer service prompts with `"basic"` or direct service keywords, correctly routing to `basic_registration` and initiating the guided application flow instead of dropping out-of-scope or looping.
+- **Documentation & Compliance**:
+  - Removed third-party utility company references from documentation guidelines in `README.md`.
+  - Updated persistent UI status tag to `TASK 1 • v2.5.4`.
+
+---
+
 ## [v2.5.2] — 2026-11-25 (Maintenance & Bugfix Release: Pydantic V2 Migration, PyMuPDF Modernization & Validation Hardening)
 
 ### Bug Fixes & Refinements

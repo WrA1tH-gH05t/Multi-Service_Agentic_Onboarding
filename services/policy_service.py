@@ -57,6 +57,8 @@ class PolicyService:
                         if f.endswith('.md')]
 
         for filename in policy_files:
+            if filename.startswith("01_TOOL_AND_FRAMEWORK_SELECTION"):
+                continue
             filepath = os.path.join(self.docs_dir, filename)
             try:
                 policy = self._load_policy_file(filepath)
@@ -193,7 +195,7 @@ class PolicyService:
         stop_words = {'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all',
                       'can', 'had', 'her', 'was', 'one', 'our', 'out', 'has',
                       'have', 'been', 'from', 'this', 'that', 'with', 'will',
-                      'what', 'does', 'how', 'why', 'who', 'when', 'where', 'use', 'using', 'used'}
+                      'what', 'does', 'how', 'why', 'who', 'when', 'where', 'use', 'using', 'used', 'spa'}
         return [w for w in words if w not in stop_words]
 
     def find_relevant_policies(self, query: str, max_sections: int = 5) -> List[Tuple[str, PolicySection]]:

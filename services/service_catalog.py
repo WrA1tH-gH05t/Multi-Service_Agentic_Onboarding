@@ -1,5 +1,6 @@
 """Service Catalogue - Phase 1 & 2"""
 
+import re
 from enum import Enum
 from typing import Dict, List, Optional, Set
 
@@ -173,6 +174,24 @@ class ServiceCatalogue:
             for doc in svc.required_documents:
                 self._keyword_index[doc] = svc.service_id
 
+        # Aliases for available services
+        for kw, sid in [
+            ("basic", "basic_registration"),
+            ("basic registration", "basic_registration"),
+            ("basic reg", "basic_registration"),
+            ("identity registration", "basic_registration"),
+            ("simple identity", "basic_registration"),
+            ("premium", "premium_crossborder"),
+            ("cross-border", "premium_crossborder"),
+            ("cross border", "premium_crossborder"),
+            ("crossborder", "premium_crossborder"),
+            ("mobility", "mobility_rental"),
+            ("rental", "mobility_rental"),
+            ("mobility rental", "mobility_rental"),
+            ("vehicle rental", "mobility_rental"),
+        ]:
+            self._keyword_index[kw] = sid
+
     def match_service(self, user_input: str) -> tuple[ServiceStatus, Optional[ServiceDefinition]]:
         """Route a user request to the correct service."""
         input_lower = user_input.lower()
@@ -209,7 +228,15 @@ class ServiceCatalogue:
         # Check exact keyword match
         if input_lower in self._keyword_index:
             svc = self._services[self._keyword_index[input_lower]]
-            return (ServiceStatus.AVAILABLE, svc)
+            return (svc.status, svc)
+
+        # Distinct word boundary checks for available services
+        if re.search(r'\bbasic\b', input_lower):
+            return (ServiceStatus.AVAILABLE, self._services["basic_registration"])
+        if re.search(r'\b(cross[\s\-]border|crossborder|international)\b', input_lower):
+            return (ServiceStatus.AVAILABLE, self._services["premium_crossborder"])
+        if re.search(r'\b(mobility|vehicle rental)\b', input_lower) and not re.search(r'\b(vehicle registration|car registration)\b', input_lower):
+            return (ServiceStatus.AVAILABLE, self._services["mobility_rental"])
 
         # Check fuzzy matching (any keyword in input)
         for keyword, svc_id in self._keyword_index.items():
@@ -236,6 +263,18 @@ class ServiceCatalogue:
     def answer_faq(self, question: str) -> tuple[str, float]:
         """Answer a FAQ question using keyword matching against service definitions."""
         q = question.lower()
+
+        # Distinct check for Basic Registration
+        if re.search(r'\bbasic\b', q):
+            svc = self._services["basic_registration"]
+            answer = (
+                f"**{svc.name}**\n"
+                f"{svc.description}\n\n"
+                f"Required documents: {', '.join(svc.required_documents)}\n"
+                f"Processing time: {svc.processing_time}\n"
+                f"Status: Available"
+            )
+            return answer, 0.95
 
         # Check if question is asking about a specific service
         stop_words = {"a", "an", "the", "for", "in", "to", "of", "and", "or", "is", "it", "i", "we", "you", "my", "your", "apply", "want", "need", "application", "service", "services"}

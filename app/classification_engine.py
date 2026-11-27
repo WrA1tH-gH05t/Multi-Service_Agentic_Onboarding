@@ -145,7 +145,14 @@ def classify_text_live(text_input: str) -> Dict[str, Any]:
     # Check for requests to apply for a driving license or other non-existent services
     wants_driving_license_issuance = bool(re.search(r'\b(apply\s+for|get|obtain|issue|renew)\s+(a\s+)?(driving\s+licen[sc]e|driver\'?s?\s+licen[sc]e)\b', normalized_text))
     
-    if scope_category == "GREETING":
+    wants_spa = bool(re.search(r'\bspa\b', normalized_text))
+    
+    if wants_spa:
+        predicted_category = "UNRECOGNIZED_SERVICE: SPA"
+        confidence = 0.99
+        routing_destination = "Unrecognized Service Handler"
+        policy_response = "spa isn't recognized"
+    elif scope_category == "GREETING":
         predicted_category = "CONVERSATIONAL_GREETING"
         confidence = 0.99
         routing_destination = "Greeting Dispatcher"
@@ -171,7 +178,7 @@ def classify_text_live(text_input: str) -> Dict[str, Any]:
             f"Currently active services: **Basic Registration**, **Premium / Cross Border**, and **Mobility / Rental**. "
             f"Please check back when {matched_service.name} becomes available."
         )
-    elif found_apply_signals and matched_service and status == ServiceStatus.AVAILABLE:
+    elif (found_apply_signals or normalized_text.strip() in ("basic", "basic registration", "premium", "cross border", "mobility", "rental")) and matched_service and status == ServiceStatus.AVAILABLE:
         predicted_category = f"SERVICE_APPLICATION: {matched_service.service_id.upper()}"
         confidence = 0.95
         routing_destination = f"Application Wizard ({matched_service.name})"
@@ -260,7 +267,14 @@ def classify_text_live(text_input: str) -> Dict[str, Any]:
         model_response = loop.run_until_complete(gs.generate_response(text_input, system=sys_prompt))
     except Exception as e:
         model_response = f"(Model response unavailable: {e})"
-    if scope_category == "GREETING":
+    wants_spa = bool(re.search(r'\bspa\b', normalized_text))
+    
+    if wants_spa:
+        predicted_category = "UNRECOGNIZED_SERVICE: SPA"
+        confidence = 0.99
+        routing_destination = "Unrecognized Service Handler"
+        policy_response = "spa isn't recognized"
+    elif scope_category == "GREETING":
         evidence.append("Matched Conversational Greeting Regex Pattern")
 
     # Set final model/policy response:

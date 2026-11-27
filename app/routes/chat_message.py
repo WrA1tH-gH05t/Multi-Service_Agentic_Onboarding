@@ -57,6 +57,29 @@ async def chat(req: ChatMessage, token: Optional[str] = Query(None, alias="token
         # Normalise the query once (curly apostrophes from mobile keyboards -> straight)
         q = req.query.lower().strip().replace("\u2019", "'").replace("\u2018", "'")
 
+        # ── Unrecognized service check (e.g. "spa") ──────────────────────────────
+        if re.search(r"\bspa\b", q):
+            spa_reply = "spa isn't recognized"
+            if db and session_id:
+                try:
+                    db.save_chat_message(
+                        session_id=session_id,
+                        user_id=user_id,
+                        role="assistant",
+                        content=spa_reply,
+                        intent="unrecognized_service",
+                        matched_service=None,
+                        confidence=1.0,
+                    )
+                except Exception:
+                    pass
+            return ChatResponse(
+                response=spa_reply,
+                intent="unrecognized_service",
+                matched_service=None,
+                execution_steps=steps_taken
+            )
+
         # ── Prompt injection / jailbreak guard ────────────────────────────────────
         from services.security import detect_prompt_injection, SAFE_INJECTION_REPLY
         _is_injection, _inj_reason = detect_prompt_injection(req.query)
@@ -160,14 +183,14 @@ async def chat(req: ChatMessage, token: Optional[str] = Query(None, alias="token
         # so the bot routes straight to that service instead of asking "which service?".
         if not service:
             service_keywords = {
-                "basic_registration": ["basic registration", "basic reg", "identity registration", "simple identity"],
+                "basic_registration": ["basic registration", "basic reg", "identity registration", "simple identity", "basic"],
                 "premium_crossborder": ["premium cross-border", "premium cross border", "premium crossborder",
                                         "cross-border", "cross border", "crossborder",
                                         "international verification", "premium"],
                 "mobility_rental": ["mobility rental", "vehicle rental", "mobility", "rental"],
             }
             for svc_id, keywords in service_keywords.items():
-                if any(kw in q for kw in keywords):
+                if any(re.search(r'\b' + re.escape(kw) + r'\b', q) if len(kw) <= 5 else kw in q for kw in keywords):
                     svc = catalog.get_service(svc_id)
                     if svc:
                         service = svc
@@ -231,7 +254,12 @@ async def chat(req: ChatMessage, token: Optional[str] = Query(None, alias="token
             "help me start", "help me apply", "help me register",
             "guide me through", "walk me through the application",
         ]
-        is_apply = any(kw in q for kw in apply_keywords)
+        # Direct selection phrases when answering a service prompt
+        is_direct_service_selection = (
+            q.strip().rstrip("!.,") in {"basic", "basic registration", "basic reg", "premium", "cross border", "cross-border", "mobility", "rental", "1", "first", "basic one", "the basic", "the basic one", "the first one"}
+            or (bool(service) and q.strip().rstrip("!.,") in {"basic", "premium", "cross border", "cross-border", "mobility", "rental"})
+        )
+        is_apply = any(kw in q for kw in apply_keywords) or is_direct_service_selection
         is_generic_apply = any(kw in q for kw in generic_apply_keywords)
 
         # ── "Ok / got it / thanks" after the bot gave service info ───────────────
@@ -257,9 +285,9 @@ async def chat(req: ChatMessage, token: Optional[str] = Query(None, alias="token
                             continue
                         content_lower = (m.get("content") or "").lower()
                         for svc_id, svc_keywords in {
-                            "basic_registration": ["basic registration", "basic reg", "identity registration"],
-                            "premium_crossborder": ["premium cross-border", "premium cross border", "crossborder", "premium crossborder"],
-                            "mobility_rental": ["mobility rental", "vehicle rental", "mobility rental"],
+                            "basic_registration": ["basic registration", "basic reg", "identity registration", "basic"],
+                            "premium_crossborder": ["premium cross-border", "premium cross border", "crossborder", "premium crossborder", "premium"],
+                            "mobility_rental": ["mobility rental", "vehicle rental", "mobility rental", "mobility", "rental"],
                         }.items():
                             if any(kw in content_lower for kw in svc_keywords):
                                 svc = catalog.get_service(svc_id)
@@ -391,6 +419,13 @@ STRICT PROJECT SCOPE & OPERATIONAL RULES:
             if service:
                 if status.value == "coming_soon":
                     reply = f"{service.name} is currently coming soon and not open for applications yet. Please check back later!"
+                elif is_apply or is_direct_service_selection:
+                    reply = (
+                        f"Great! Let's get you started with {service.name}. "
+                        f"This service requires {', '.join(service.required_documents)}. "
+                        f"Processing time is {service.processing_time}. "
+                        f"Please proceed to upload your {service.required_documents[0].replace('_', ' ').title()}."
+                    )
                 else:
                     faq_answer, _ = catalog.answer_faq(req.query)
                     reply = faq_answer
@@ -532,9 +567,14 @@ STRICT PROJECT SCOPE & OPERATIONAL RULES:
             # matched_service stays None so the client asks which service.
             intent = "apply"
 
-        # Safety net: a small model may still ask "which service?" after the user named one.
-        if intent == "apply" and service and reply and re.search(r"which (service|one)|what service", reply, re.I):
+        # Safety net: a small model may still ask "which service?" after the user named or selected one.
+        if (intent == "apply" or is_direct_service_selection) and service and reply and (
+            re.search(r"which (service|one)|what service", reply, re.I)
+            or re.search(r"unrelated topics|can't assist with unrelated", reply, re.I)
+        ):
             reply = f"Great choice! Let's get you started with {service.name}."
+            intent = "apply"
+            matched_service = service.service_id
 
         # Output safety net: Ensure the model did not generate an out-of-scope response (e.g. gym/workout routine, recipe, etc.)
         from services.scope_classifier import is_out_of_scope_reply
