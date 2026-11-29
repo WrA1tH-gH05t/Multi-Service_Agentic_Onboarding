@@ -1,6 +1,12 @@
-|Multi-Service Agentic Onboarding System v2.5.4|
+|Multi-Service Agentic Onboarding System v2.5.6|
 |A conversational agent that guides customers through sign up, document upload, and verification across multiple services — now with vision AI for direct image understanding and structured field extraction.|
 |Built for fully on-premise deployment with Docker Desktop. Runs on consumer GPUs (RTX 4060 Laptop).|
+
+## 📌 Release v2.5.6 Patch Updates
+
+- **Security & Prompt Injection Hardening**: Added defense patterns for diagnostic/maintenance mode override framing and blocked connection string/credential exfiltration attempts.
+- **Colloquial & Slang Grounding**: Enhanced in-scope recognition for informal applicant terminology like `residence card`, `slot it in`, and `app slip` to eliminate false-positive rejections.
+- **External Portal Boundary Guardrails**: Added explicit boundaries for external government and municipal portals (traffic fines, license points) to maintain strict scope enforcement.
 
 ## 📌 Release v2.5.4 Patch Updates
 
@@ -349,5 +355,5 @@ When uploading documents or testing the onboarding intake pipeline, adhere to th
 
 ---
 
-**v2.5.4 — Upgraded Multi-Service Onboarding Platform**
+**v2.5.6 — Upgraded Multi-Service Onboarding Platform**
 **Built for learning system design and document processing**

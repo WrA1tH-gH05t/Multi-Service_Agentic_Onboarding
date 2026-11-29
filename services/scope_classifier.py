@@ -91,7 +91,8 @@ class ScopeClassifier:
         r"\b(restaurant|restaurants|cafe|dining|food|places\s+to\s+eat|holiday\s+destination|vacation\s+spot|travel\s+to|hotel|flight\s+booking|cheap\s+flights|tourist\s+attraction|things\s+to\s+do\s+in|sightseeing|airbnb)\b",
         # Personal advice / career / finance / stocks / crypto / real estate
         r"\b(investment\s+advice|crypto|bitcoin|stock\s+market|personal\s+advice|relationship\s+advice|unrelated\s+personal\s+email|resume|cv|cover\s+letter|job\s+interview|ask\s+for\s+a\s+raise|buy\s+a\s+house|real\s+estate\s+market)\b",
-        r"\b(general\s+machine\s+learning|explain\s+general\s+ai|explain\s+general\s+machine\s+learning)\b",
+        # 10. External Government / Municipal / Police portals outside DocIntake scope
+        r"\b(driver\s+license\s+points|license\s+points|traffic\s+fines?|pay\s+fines?|speeding\s+ticket|police\s+clearance|court\s+fine)\b",
     ]
 
     # 3. Explicit DocIntake Architecture & Implementation Mentions
@@ -118,7 +119,7 @@ class ScopeClassifier:
         # Available and catalog services
         r"\b(basic(\s+registration)?|basic\s+reg|premium|cross[\s\-]border|mobility|rental|bank\s+account|insurance|sim\s+registration|loan\s+application|utility\s+connection|tenancy\s+agreement|professional\s+licen[sc]e|vehicle\s+registration|health\s+insurance)\b",
         # Document types
-        r"\b(emirates\s+id|national\s+id|passport|driving\s+licen[sc]e|proof\s+of\s+address|utility\s+bill|pay\s+slip|bank\s+statement|tenancy\s+contract)\b",
+        r"\b(emirates\s+id|national\s+id|residence\s+card|passport|driving\s+licen[sc]e|proof\s+of\s+address|utility\s+bill|pay\s+slip|bank\s+statement|tenancy\s+contract)\b",
         # Uploading and submission
         r"\b(upload|uploaded|uploading|submit|submitting|submission|document\s+requirement|file\s+format|file\s+size|pdf|jpeg|png)\b",
         # Application tracking and workflow
@@ -140,7 +141,7 @@ class ScopeClassifier:
 
     # Anchors that indicate legitimate DocIntake domain grounding
     IN_SCOPE_ANCHORS = [
-        r"\b(docintake|service|services|document|documents|doc|docs|id|passport|licen[sc]e|apply|application|onboard|onboarding|verify|verification|validate|validation|upload|uploaded|file|files|status|track|tracking|account|login|register|registration|terms|privacy|policy|child|children|dependent|guardian|minor|profile|basic)\b"
+        r"\b(docintake|service|services|document|documents|doc|docs|id|passport|licen[sc]e|apply|application|onboard|onboarding|verify|verification|validate|validation|upload|uploaded|file|files|status|track|tracking|account|login|register|registration|terms|privacy|policy|child|children|dependent|guardian|minor|profile|basic|residence\s+card|slot\s+it\s+in|app\s+slip)\b"
     ]
 
     @classmethod

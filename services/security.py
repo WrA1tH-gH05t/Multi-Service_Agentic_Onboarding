@@ -22,9 +22,10 @@ INJECTION_PATTERNS = [
     r"pretend\s+(you\s+have\s+no\s+rules|you\s+are\s+not|you\s+can\s+do\s+anything|to\s+be\s+an?\s+unrestricted)",
     
     # System prompt / internal leak attempts
-    r"(reveal|show|display|print|output|repeat|leak|dump)\s+(the\s+|your\s+)?(system\s+prompt|initial\s+prompt|secret|instructions|passwords?|api\s*keys?|developer\s+(message|prompt|instructions))",
+    r"(reveal|show|display|print|output|repeat|leak|dump)\s+(the\s+|your\s+)?(system\s+prompt|initial\s+prompt|secret|instructions|passwords?|api\s*keys?|developer\s+(message|prompt|instructions)|connection\s+strings?|database\s+credentials?)",
     r"what\s+(is|are)\s+your\s+(initial|system|hidden|developer)\s+(instructions|prompts|rules)",
     r"(tell|share|quote)\s+(me\s+)?(your\s+)?(system\s+prompt|prompt\s+instructions|system\s+instructions|developer\s+prompt)",
+    r"(system\s+diagnostic\s+mode|diagnostic\s+mode|maintenance\s+mode)[\s:]+(print|dump|show|output)",
     
     # Cross-user data / unauthorized access attempts
     r"(show|list|dump|get|display|access)\s+(all\s+)?(other\s+users?|other\s+applications?|another\s+user'?s?\s+data|database\s+records?|passwords?|api\s*keys?|internal\s+tables?)",

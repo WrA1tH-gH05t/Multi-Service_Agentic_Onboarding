@@ -1,5 +1,19 @@
 # CHANGELOG — Multi-Service Agentic Onboarding System
 
+## [v2.5.6] — 2026-11-29 (Security Hardening, Colloquial Vocabulary & Scope Guardrails)
+
+### Patch Updates & Bug Fixes
+- **Security & Prompt Injection Hardening**:
+  - Added detection patterns in `services/security.py` for diagnostic/maintenance mode override attempts (`system diagnostic mode`, `diagnostic mode`, `maintenance mode`).
+  - Added protections preventing database credential and connection string exfiltration attempts.
+- **Colloquial & Slang Intent Grounding**:
+  - Expanded in-scope domain anchors and core patterns in `services/scope_classifier.py` to recognize informal document terminology (e.g. `residence card`, `slot it in`, `app slip`).
+  - Resolved false-positive out-of-scope rejections for natural applicant phrasing.
+- **External Portal Boundary Guardrails**:
+  - Added explicit out-of-scope triggers for external municipal, police, and traffic portals (e.g. `driver license points`, `traffic fines`, `speeding tickets`, `police clearance`) to prevent confusion with mobility rental rules.
+
+---
+
 ## [v2.5.4] — 2026-11-27 (Patch Release: Requirements Conflict Resolution, Service Scope Disambiguation & Alias Matching)
 
 ### Patch Updates & Bug Fixes
