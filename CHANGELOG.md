@@ -1,5 +1,24 @@
 # CHANGELOG — Multi-Service Agentic Onboarding System
 
+## [v2.6.0] — 2026-12-08 (Security Hardening, Extraction & Routing Fixes)
+
+### Patch Updates & Bug Fixes
+- **Authentication & Security (`services/auth.py`)**:
+  - Upgraded password hashing to PBKDF2-HMAC-SHA256 (`200,000` iterations) with legacy SHA-256 verification fallback and `hmac.compare_digest` constant-time comparisons.
+  - Stored SHA-256 hashes of session tokens instead of plaintext, capped per-user active sessions, omitted `sessions` from `UserAccount.to_dict()`, and restored expiry tracking on server restart.
+  - Added per-user failed-login rate limiting/lockout, email format validation & normalization, max password length & common-password checks, constant-time missing-user/disabled-account handling, and non-string token guards.
+- **Docling Extraction (`services/docling_service.py`)**:
+  - Required `<` in MRZ line detection, anchored labelled field extraction with next-line value fallback, and normalized bilingual gender values.
+  - Canonicalized extracted field names (removing duplicate `date_of_expiry`/`sex` inflation) and scaled `compute_confidence()` up to `0.85` so vision-skip can trigger.
+- **Deterministic Router (`services/deterministic_router.py`)**:
+  - Replaced substring matching with word-boundary regexes for keywords and aliases, and enforced minimum token length (`>= 4` chars) for fuzzy matching.
+- **Extraction Ladder (`services/extraction_ladder.py`)**:
+  - Fixed Rung 3 tuple unpacking (`_, raw_text`), converted `RGBA`/`P` images to `RGB` before JPEG encoding, and guarded `_extract_json()` to return `dict` only.
+- **Database (`services/database.py`)**:
+  - Protected `update_application()` against mass assignment of `application_id`, `user_id`, `created_at`, and `id`, and upgraded random IDs from 32-bit to 64-bit (`os.urandom(8)`).
+
+---
+
 ## [v2.5.8] — 2026-12-08 (Collection & Validation Agent Reliability, Privacy & Persistence Fixes)
 
 ### Patch Updates & Bug Fixes

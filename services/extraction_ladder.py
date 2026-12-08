@@ -493,6 +493,8 @@ class ExtractionLadder:
                 mrz_crop = mrz_crop.resize((int(mrz_crop.width * ratio), int(mrz_crop.height * ratio)), Image.LANCZOS)
 
             buf = io.BytesIO()
+            if mrz_crop.mode in ("RGBA", "P"):
+                mrz_crop = mrz_crop.convert("RGB")
             mrz_crop.save(buf, format="JPEG", quality=85)
             b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
 
@@ -560,10 +562,12 @@ class ExtractionLadder:
             crop_bottom = int(height * 0.85)
             mrz_crop = img.crop((0, crop_bottom, img.width, height))
             buf = io.BytesIO()
+            if mrz_crop.mode in ("RGBA", "P"):
+                mrz_crop = mrz_crop.convert("RGB")
             mrz_crop.save(buf, format="JPEG", quality=85)
             b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
 
-            raw_text, _ = self._call_ollama_vision(
+            _, raw_text = self._call_ollama_vision(
                 b64,
                 "Read ONLY the MRZ lines from this image. Return raw text only, one line per MRZ line. Use < for blanks.",
                 system_msg="Extract the MRZ text exactly as it appears. Return only the raw MRZ lines, one per line. Use < for missing characters. Do not include any other text.",
@@ -820,7 +824,8 @@ class ExtractionLadder:
         elif "```" in text:
             text = text.split("```")[1].split("```")[0]
         try:
-            return json.loads(text.strip())
+            parsed = json.loads(text.strip())
+            return parsed if isinstance(parsed, dict) else None
         except json.JSONDecodeError:
             pass
         # Try finding JSON object in text
@@ -857,6 +862,8 @@ class ExtractionLadder:
                 ratio = max_dim / max(img.size)
                 img = img.resize((int(img.width * ratio), int(img.height * ratio)), Image.LANCZOS)
             buf = io.BytesIO()
+            if img.mode in ("RGBA", "P"):
+                img = img.convert("RGB")
             img.save(buf, format="JPEG", quality=85)
             return base64.b64encode(buf.getvalue()).decode("utf-8")
         except ImportError as e:

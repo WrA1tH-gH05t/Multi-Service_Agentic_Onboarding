@@ -1023,7 +1023,7 @@ class DatabaseService:
         """Create a new application and persist it."""
         with self.session_scope() as session:
             if not application_id:
-                app_id = f"app_{session.query(text('upper(hex(randomblob(4)))')).scalar()}" if "sqlite" in str(self.engine.url) else f"app_{os.urandom(4).hex()}"
+                app_id = f"app_{session.query(text('upper(hex(randomblob(4)))')).scalar()}" if "sqlite" in str(self.engine.url) else f"app_{os.urandom(8).hex()}"
             else:
                 app_id = application_id
             app = Application(
@@ -1042,7 +1042,7 @@ class DatabaseService:
 
             # Audit trail
             audit = AuditLog(
-                log_id=f"audit_{os.urandom(4).hex()}",
+                log_id=f"audit_{os.urandom(8).hex()}",
                 user_id=user_id,
                 application_id=app_id,
                 event_type="application_created",
@@ -1065,8 +1065,9 @@ class DatabaseService:
             app = session.query(Application).filter_by(application_id=application_id).first()
             if not app:
                 return False
+            _protected = {"application_id", "user_id", "created_at", "id"}
             for key, value in kwargs.items():
-                if hasattr(app, key):
+                if key not in _protected and hasattr(app, key):
                     setattr(app, key, value)
             app.updated_at = datetime.now(timezone.utc)
             return True
@@ -1094,7 +1095,7 @@ class DatabaseService:
                 logger.info(f"Duplicate document detected (hash={content_hash[:16]}...). Returning existing document ID: {existing_id}")
                 return existing_id  # Return existing, don't create duplicate
 
-            doc_id = f"doc_{os.urandom(4).hex()}"
+            doc_id = f"doc_{os.urandom(8).hex()}"
             doc = Document(
                 document_id=doc_id,
                 application_id=application_id,
@@ -1113,7 +1114,7 @@ class DatabaseService:
 
             # Audit trail
             audit = AuditLog(
-                log_id=f"audit_{os.urandom(4).hex()}",
+                log_id=f"audit_{os.urandom(8).hex()}",
                 user_id=user_id,
                 application_id=application_id,
                 event_type="document_uploaded",
@@ -1136,7 +1137,7 @@ class DatabaseService:
 
             # Audit trail
             audit = AuditLog(
-                log_id=f"audit_{os.urandom(4).hex()}",
+                log_id=f"audit_{os.urandom(8).hex()}",
                 user_id=doc.user_id,
                 application_id=doc.application_id,
                 event_type="extraction_completed",
@@ -1162,7 +1163,7 @@ class DatabaseService:
                 existing = session.query(ChatSession).filter_by(user_id=user_id, is_active=True).order_by(ChatSession.created_at.desc()).first()
                 if existing:
                     return existing.session_id
-            session_id = f"chat_{os.urandom(4).hex()}"
+            session_id = f"chat_{os.urandom(8).hex()}"
             chat = ChatSession(
                 session_id=session_id,
                 user_id=user_id,
@@ -1185,7 +1186,7 @@ class DatabaseService:
                 {"is_active": False}, synchronize_session="fetch"
             )
             # Create a brand-new active session
-            new_id = f"chat_{os.urandom(4).hex()}"
+            new_id = f"chat_{os.urandom(8).hex()}"
             session.add(ChatSession(session_id=new_id, user_id=user_id, is_active=True))
             return new_id
 
@@ -1194,7 +1195,7 @@ class DatabaseService:
                          confidence: float = None) -> str:
         """Save a chat message to the session."""
         with self.session_scope() as session:
-            msg_id = f"msg_{os.urandom(4).hex()}"
+            msg_id = f"msg_{os.urandom(8).hex()}"
             msg = ChatMessage(
                 message_id=msg_id,
                 session_id=session_id,
@@ -1216,7 +1217,7 @@ class DatabaseService:
 
             # Audit trail
             audit = AuditLog(
-                log_id=f"audit_{os.urandom(4).hex()}",
+                log_id=f"audit_{os.urandom(8).hex()}",
                 user_id=user_id,
                 event_type="chat_sent",
                 details={"session_id": session_id, "role": role, "intent": intent},
@@ -1252,7 +1253,7 @@ class DatabaseService:
     def log_event(self, event_type: str, user_id: str = None, application_id: str = None,
                   details: Dict = None, stage: str = None) -> str:
         """Log an audit trail event."""
-        log_id = f"audit_{os.urandom(4).hex()}"
+        log_id = f"audit_{os.urandom(8).hex()}"
         with self.session_scope() as session:
             audit = AuditLog(
                 log_id=log_id,
@@ -1746,7 +1747,7 @@ class DatabaseService:
             app.updated_at = datetime.now(timezone.utc)
 
             audit = AuditLog(
-                log_id=f"audit_{os.urandom(4).hex()}",
+                log_id=f"audit_{os.urandom(8).hex()}",
                 user_id=app.user_id,
                 application_id=application_id,
                 event_type="application_completed",

@@ -177,14 +177,19 @@ def _check_levenshtein(text: str, keyword: str, max_dist: int = 2) -> bool:
     text_lower = text.lower()
     keyword_lower = keyword.lower()
 
-    # Direct containment check first
-    if keyword_lower in text_lower:
+    # Word-boundary exact match first
+    if re.search(rf'\b{re.escape(keyword_lower)}\b', text_lower):
         return True
 
-    # Token-level fuzzy check
-    tokens = re.split(r'[\s\-_/]+', text_lower)
+    # Token-level fuzzy check (only for tokens/keywords >= 4 chars to avoid spurious short matches)
+    if len(keyword_lower) < 4:
+        return False
+    effective_dist = 1 if len(keyword_lower) < 6 else max_dist
+    tokens = re.split(r'[\s\-_/.,?!]+', text_lower)
     for token in tokens:
-        if _levenshtein_distance(token, keyword_lower) <= max_dist:
+        if len(token) < 4:
+            continue
+        if _levenshtein_distance(token, keyword_lower) <= effective_dist:
             return True
 
     return False
@@ -387,10 +392,10 @@ class DeterministicRouter:
             doc_score = min(0.95, 0.7 * doc_matches / max(len(service.required_documents), 1))
             max_score = max(max_score, doc_score)
 
-        # Alias matches
+        # Alias matches (word-boundary)
         for alias in ALIAS_MAP:
             if ALIAS_MAP[alias] in (service.service_id, *service.required_documents):
-                if alias.lower() in text_lower:
+                if re.search(rf'\b{re.escape(alias.lower())}\b', text_lower):
                     max_score = max(max_score, 0.6)
 
         # Description keyword overlap

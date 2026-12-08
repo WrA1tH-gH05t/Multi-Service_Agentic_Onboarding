@@ -60,8 +60,8 @@ _EID_RE = re.compile(r"\b784[\s\-]?\d{4}[\s\-]?\d{7}[\s\-]?\d\b")
 # Passport number: ICAO spec (letter + 8 alphanumerics, no O/0 ambiguity handled upstream)
 _PASSPORT_RE = re.compile(r"\b[A-PR-WYa-pr-wy][1-9A-Z]\d{6,7}\b")
 
-# Generic MRZ line detector (used to flag MRZ-bearing docs for the MRZ rungs)
-_MRZ_LINE_RE = re.compile(r"[A-Z0-9<]{30,}")
+# Generic MRZ line detector (requires at least one '<' filler character)
+_MRZ_LINE_RE = re.compile(r"(?=.*<)[A-Z0-9<]{30,}")
 
 
 def _extract_dates_with_labels(text: str) -> Dict[str, str]:
@@ -86,11 +86,10 @@ def _extract_dates_with_labels(text: str) -> Dict[str, str]:
         if any(k in ll for k in ("birth", "dob", "date of birth", "born")):
             result.setdefault("date_of_birth", d)
         if any(k in ll for k in ("expir", "valid until", "val.", "exp.")):
-            result.setdefault("expiry_date", d)
-            result.setdefault("date_of_expiry", d)
-        if any(k in ll for k in ("issue", "issued", "date of issue")):
+            exp_d = dates[1] if len(dates) > 1 and "date_of_birth" in result else d
+            result.setdefault("expiry_date", exp_d)
+        if any(k in ll for k in ("issue date", "issued on", "date of issue")):
             result.setdefault("issue_date", d)
-            result.setdefault("date_of_issue", d)
     return result
 
 
@@ -106,16 +105,16 @@ def _extract_labelled_field(text: str, *labels: str) -> Optional[str]:
     Returns:
         Optional[str]: Extracted and stripped value following the label delimiter, or None.
     """
-    for line in text.splitlines():
-        ll = line.lower()
+    lines = text.splitlines()
+    for idx, line in enumerate(lines):
         for label in labels:
-            if label in ll:
-                # Split on common delimiters after the label
-                remainder = re.split(r"[:\-\|]", line, maxsplit=1)
-                if len(remainder) > 1:
-                    val = remainder[1].strip()
-                    if val:
-                        return val
+            m = re.match(rf"^\s*{re.escape(label)}\s*[:\-\|]\s*(.*)$", line, re.IGNORECASE)
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    return val
+                if idx + 1 < len(lines) and lines[idx + 1].strip():
+                    return lines[idx + 1].strip()
     return None
 
 
@@ -354,9 +353,10 @@ class DoclingService:
         gender = _extract_labelled_field(text, "gender", "sex")
         if gender:
             g = gender.strip().upper()
-            if g in ("M", "F", "MALE", "FEMALE"):
-                candidates["gender"] = g
-                candidates["sex"] = g
+            if g.startswith("M") or "MALE" in g:
+                candidates["gender"] = "M"
+            elif g.startswith("F") or "FEMALE" in g:
+                candidates["gender"] = "F"
 
         return candidates
 
@@ -397,8 +397,8 @@ class DoclingService:
             if candidates.get(f) not in (None, "", [])
         )
         ratio = found / len(mandatory)
-        # Scale between 0.5 and the configured field_confidence
-        return round(0.5 + ratio * (self._field_confidence - 0.5), 4)
+        top = max(self._field_confidence, 0.85)
+        return round(0.5 + ratio * (top - 0.5), 4)
 
 
 # ────────────────────────────────────────────────────────────────────
