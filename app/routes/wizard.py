@@ -67,6 +67,7 @@ _MANDATORY = {
 
 
 def get_state():
+    """Return the shared application state dictionary."""
     from app.main import app_state
     return app_state
 
@@ -76,10 +77,12 @@ def get_state():
 # ======================================================================
 
 def _norm_doc(doc_type: str) -> str:
+    """Normalize a document type string to lowercase snake_case."""
     return re.sub(r"[\s\-]+", "_", str(doc_type).strip().lower())
 
 
 def _kind(doc_type: str) -> str:
+    """Map a document type string to its canonical document category."""
     d = doc_type.lower()
     if "passport" in d:
         return "passport"
@@ -91,6 +94,7 @@ def _kind(doc_type: str) -> str:
 
 
 def _pretty(doc_type: str) -> str:
+    """Format a snake_case document type string for display."""
     return doc_type.replace("_", " ")
 
 
@@ -109,11 +113,13 @@ def _require_user(state, token: Optional[str]):
 
 
 def _is_submitted(session) -> bool:
+    """Return True if the wizard session has already been submitted."""
     # session.status holds the outcome ("complete", "needs_human_review", ...), not the word "submitted"
     return session.submitted_at is not None or session.current_step == WizardStep.SUBMITTED
 
 
 def _wizard_mgr(state):
+    """Retrieve the wizard manager from app state or raise 503."""
     mgr = state.get("wizard_manager")
     if not mgr:
         raise HTTPException(status_code=503, detail="Wizard service not available")
@@ -121,6 +127,7 @@ def _wizard_mgr(state):
 
 
 def _session_or_404(mgr, session_id: str, user_id):
+    """Fetch a user's wizard session or raise 404 if not found."""
     session = mgr.get_session(session_id, user_id=user_id)
     if not session:
         raise HTTPException(status_code=404, detail="Wizard session not found")
@@ -144,15 +151,18 @@ def _required_docs(state, service_id: str) -> List[str]:
 
 
 def _accepted_types(session) -> set:
+    """Return the set of document types accepted in the session."""
     return {d.doc_type for d in session.documents if d.accepted}
 
 
 def _missing_docs(state, session) -> List[str]:
+    """Return required document types not yet accepted in the session."""
     have = _accepted_types(session)
     return [d for d in _required_docs(state, session.service_id) if d not in have]
 
 
 def _missing_mandatory(doc_type: str, fields: Dict[str, str]) -> List[str]:
+    """Return labels of mandatory fields missing from extracted document fields."""
     groups = _MANDATORY.get(_kind(doc_type))
     if not groups:
         return []
@@ -198,6 +208,7 @@ def _canonical(fields: Dict[str, str]) -> Dict[str, str]:
             norm_fields[clean_k] = v
 
     def put(canon, *aliases):
+        """Populate out[canon] from the first non-empty alias in norm_fields."""
         if not str(out.get(canon, "")).strip():
             for a in aliases:
                 val = str(norm_fields.get(a, "")).strip()
@@ -319,6 +330,7 @@ def _reject(session, doc_type: str, reason: str, message: str, data: Optional[di
 
 
 def _failure_count(session, doc_type: str, reason: str) -> int:
+    """Return the recorded failure count for a document type and reason."""
     return session.metadata.get("failures", {}).get(f"{doc_type}:{reason}", 0)
 
 
@@ -332,6 +344,7 @@ def _new_session(
     child_profile_id: Optional[str] = None,
     applicant_type: str = "adult",
 ):
+    """Create and initialize a new wizard session for an adult or child applicant."""
     state = get_state()
     user_id = _require_user(state, token)
     db = state.get("database")
@@ -490,6 +503,7 @@ async def get_wizard_status(
     session_id: str = Query(..., description="Wizard session ID"),
     token: Optional[str] = Query(None, alias="token"),
 ):
+    """Return the current step, extracted fields, and missing documents for a session."""
     state = get_state()
     user_id = _require_user(state, token)
     session = _session_or_404(_wizard_mgr(state), session_id, user_id)
@@ -738,6 +752,44 @@ async def upload_wizard_document(
         )
         if doc_name_field and doc_name_field != "[REDACTED_INJECTION_ATTEMPT]":
             name_ok, name_reason = validate_applicant_name_match(applicant_name, doc_name_field, doc_kind)
+            if not name_ok and doc_kind == "passport":
+                # Allow passport when name structure differs (e.g. "ARVIND KUMAR" vs "Arvind Kaushik Satish Kumar")
+                # if the first name matches AND the date of birth matches an already-uploaded document (e.g. National ID).
+                from services.security import _normalize_name_tokens
+                user_tokens = _normalize_name_tokens(applicant_name)
+                doc_tokens = _normalize_name_tokens(doc_name_field)
+                first_name_ok = bool(user_tokens and doc_tokens and (user_tokens[0] == doc_tokens[0] or user_tokens[0] in doc_tokens))
+
+                def _norm_dob(val) -> str:
+                    s = re.sub(r"[^0-9]", "", str(val or "").strip())
+                    return s
+
+                cur_dob = _norm_dob(
+                    extracted_fields.get("date_of_birth")
+                    or extracted_fields.get("dob")
+                    or extracted_fields.get("birth_date")
+                )
+                dob_match = False
+                if cur_dob and len(cur_dob) >= 6:
+                    for prev_doc in getattr(session, "documents", []) or []:
+                        prev_fields = getattr(prev_doc, "extracted_fields", None) or {}
+                        prev_dob = _norm_dob(
+                            prev_fields.get("date_of_birth")
+                            or prev_fields.get("dob")
+                            or prev_fields.get("birth_date")
+                        )
+                        if prev_dob and prev_dob == cur_dob:
+                            dob_match = True
+                            break
+
+                if first_name_ok and dob_match:
+                    name_ok = True
+                    logger.info(
+                        "Accepted passport for session %s via first-name + DOB match (%s)",
+                        session_id[:8],
+                        doc_name_field,
+                    )
+
             if not name_ok:
                 logger.warning(
                     "Name mismatch for session %s: %s", session_id[:8], name_reason
@@ -1032,6 +1084,7 @@ async def upload_wizard_document(
 
 
 def _accepted_response(state, session, doc, note: Optional[str] = None):
+    """Build the API response payload for an accepted document upload."""
     missing = _missing_docs(state, session)
     conf_pct = int(round((doc.confidence or 0.0) * 100))
     malware_text = doc.malware_details or ("Passed (ClamAV scanned)" if doc.malware_scan == "clean" else doc.malware_scan)
@@ -1489,6 +1542,7 @@ async def submit_wizard_application(session_id: str, token: Optional[str] = Quer
 
 
 def _submit_response(session, app_id: str, ref_id: str, status: str):
+    """Build the API response payload for a submitted wizard application."""
     # Dynamic SLA Timeline Matching based on service tier and review state
     service_slas = {
         "basic_registration": "1–2 business days",
@@ -1782,6 +1836,7 @@ async def _extract_fields_from_document(gen_service, file_content: bytes, doc_ty
         total_expected = len(schema) if schema else len(cleaned)
 
         def is_field_valid(k: str, val: str) -> bool:
+            """Return True if an extracted field value is non-empty and passes format checks."""
             v = val.strip()
             if not v or v.lower() in ("none", "null", "n/a", "unknown"):
                 return False

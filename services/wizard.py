@@ -26,6 +26,7 @@ def mask_value(key: str, value: Any) -> str:
 
 
 def _mask_dict(fields: Dict[str, Any], mask: bool = True) -> Dict[str, str]:
+    """Return a copy of fields with sensitive values masked when mask is True."""
     return {k: (mask_value(k, v) if mask else ("" if v is None else str(v))) for k, v in (fields or {}).items()}
 
 
@@ -39,6 +40,7 @@ def _first(fields: Dict[str, Any], *keys: str) -> str:
 
 
 def _now() -> datetime:
+    """Return the current UTC datetime."""
     return datetime.now(timezone.utc)
 
 
@@ -71,6 +73,7 @@ class DocumentClarityCheck:
     checked_at: Optional[datetime] = None
 
     def to_dict(self) -> Dict[str, Any]:
+        """Serialize the clarity check result to a dictionary."""
         return {
             "doc_type": self.doc_type,
             "status": self.status.value,
@@ -106,6 +109,7 @@ class DocumentUpload:
     review_reason: str = ""
 
     def to_dict(self, mask_pii: bool = True) -> Dict[str, Any]:
+        """Serialize the document upload record, optionally masking PII."""
         return {
             "file_name": self.file_name,
             "pdf_pages": self.pdf_pages,
@@ -139,6 +143,7 @@ class IDFieldExtraction:
     raw_fields: Dict[str, str] = field(default_factory=dict)
 
     def to_dict(self, mask_pii: bool = True) -> Dict[str, Any]:
+        """Serialize the extracted ID fields, optionally masking PII."""
         return {
             "full_name": self.full_name,
             "national_id_number": mask_value("national_id_number", self.national_id_number) if mask_pii else self.national_id_number,
@@ -181,10 +186,12 @@ class WizardSession:
     metadata: Dict[str, Any] = field(default_factory=dict)
 
     def update_step(self, step: WizardStep):
+        """Update the current wizard step and refresh updated_at."""
         self.current_step = step
         self.updated_at = _now()
 
     def confirm_field(self, field_name: str, confirmed: bool = True):
+        """Record confirmation status for a reviewed field."""
         self.reviewed_fields[field_name] = confirmed
         self.updated_at = _now()
 
@@ -203,6 +210,7 @@ class WizardSession:
         return self.documents[0] if self.documents else None
 
     def to_dict(self, mask_pii: bool = True) -> Dict[str, Any]:
+        """Serialize the full wizard session state, optionally masking PII."""
         primary = self.primary_document()
         return {
             "session_id": self.session_id,
@@ -236,12 +244,14 @@ class WizardStateManager:
     """Manages all wizard sessions."""
 
     def __init__(self):
+        """Initialize empty session and user-session lookup maps."""
         self._sessions: Dict[str, WizardSession] = {}
         self._user_sessions: Dict[str, str] = {}
 
     # -- lookup -------------------------------------------------------- #
 
     def _get(self, session_id: str, user_id: Optional[str] = None) -> Optional[WizardSession]:
+        """Return the session if it exists and matches user_id when provided."""
         session = self._sessions.get(session_id)
         if session is None:
             return None
@@ -250,13 +260,16 @@ class WizardStateManager:
         return session
 
     def get_session(self, session_id: str, user_id: Optional[str] = None) -> Optional[WizardSession]:
+        """Fetch a wizard session by ID, optionally scoped to user_id."""
         return self._get(session_id, user_id)
 
     def get_user_session(self, user_id: str) -> Optional[WizardSession]:
+        """Return the latest wizard session associated with a user ID."""
         session_id = self._user_sessions.get(user_id)
         return self._sessions.get(session_id) if session_id else None
 
     def create_session(self, user_id: Optional[str] = None, service_id: str = "basic_registration") -> WizardSession:
+        """Create and store a new wizard session for the given user and service."""
         session_id = uuid.uuid4().hex
         session = WizardSession(session_id=session_id, user_id=user_id, service_id=service_id)
         self._sessions[session_id] = session
@@ -266,6 +279,7 @@ class WizardStateManager:
         return session
 
     def remove_session(self, session_id: str, user_id: Optional[str] = None) -> bool:
+        """Delete a wizard session and its user mapping if authorized."""
         session = self._get(session_id, user_id)
         if not session:
             return False
@@ -277,6 +291,7 @@ class WizardStateManager:
     # -- steps --------------------------------------------------------- #
 
     def advance_step(self, session_id: str, step: WizardStep, *, user_id: Optional[str] = None) -> Optional[WizardSession]:
+        """Move a session to the specified wizard step."""
         session = self._get(session_id, user_id)
         if not session:
             return None
@@ -284,6 +299,7 @@ class WizardStateManager:
         return session
 
     def set_name(self, session_id: str, name: str, *, user_id: Optional[str] = None) -> Optional[WizardSession]:
+        """Set the applicant's name and advance the session to ID_UPLOAD."""
         session = self._get(session_id, user_id)
         if not session:
             return None
@@ -307,6 +323,7 @@ class WizardStateManager:
         return doc
 
     def get_document_by_type(self, session_id: str, doc_type: str, *, user_id: Optional[str] = None) -> Optional[DocumentUpload]:
+        """Return the most recent uploaded document matching doc_type."""
         session = self._get(session_id, user_id)
         if not session:
             return None
@@ -366,6 +383,7 @@ class WizardStateManager:
     def update_clarity_check(self, session_id: str, status: ClarityStatus, quality_score: float,
                              issues: Optional[List[str]] = None, *, user_id: Optional[str] = None,
                              doc_type: str = "national_id") -> Optional[WizardSession]:
+        """Update the session's document clarity check and ID validation status."""
         session = self._get(session_id, user_id)
         if not session:
             return None
@@ -424,6 +442,7 @@ class WizardStateManager:
         return session
 
     def set_application_id(self, session_id: str, app_id: str, *, user_id: Optional[str] = None) -> Optional[WizardSession]:
+        """Attach the created application ID to the wizard session."""
         session = self._get(session_id, user_id)
         if not session:
             return None
@@ -448,9 +467,11 @@ class WizardStateManager:
     # -- reporting ----------------------------------------------------- #
 
     def list_sessions(self, mask_pii: bool = True) -> List[Dict[str, Any]]:
+        """Return serialized dictionaries for all active wizard sessions."""
         return [s.to_dict(mask_pii) for s in self._sessions.values()]
 
     def get_summary(self, session_id: str, *, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """Return a compact progress summary for a wizard session."""
         session = self._get(session_id, user_id)
         if not session:
             return None

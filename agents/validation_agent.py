@@ -53,6 +53,7 @@ class ValidationReport:
     def add_issue(self, issue: ValidationIssue):
         """Add a validation issue and update failure counters."""
         self.issues.append(issue)
+        self.fields_checked += 1
         if issue.severity in ("high", "critical"):
             self.fields_failed += 1
             if issue.severity == "critical":
@@ -60,17 +61,22 @@ class ValidationReport:
         else:
             # Medium severity → review, not failure
             self.fields_reviewed += 1
-            self.fields_checked += 1
 
     def add_pass(self, field: str):
         """Record a field or rule that successfully passed validation."""
         self.fields_passed += 1
         self.fields_checked += 1
 
-    def add_review(self, field: str, severity: str = "medium"):
+    def add_review(self, field: str, severity: str = "medium", message: str = ""):
         """Record a field or check sent for human review due to ambiguity or moderate confidence."""
         self.fields_reviewed += 1
         self.fields_checked += 1
+        self.issues.append(ValidationIssue(
+            field=field,
+            expected="valid",
+            actual=message or f"{field} flagged for human review",
+            severity=severity,
+        ))
         if severity == "critical":
             self.result = ValidationResult.NEEDS_REVIEW
 
@@ -81,15 +87,12 @@ class ValidationReport:
         # If no issues at all → PASS
         if self.fields_failed == 0 and self.fields_reviewed == 0:
             self.result = ValidationResult.PASS
-        # Critical failures → FAIL (reject) — don't let review overwrite this
-        elif any(i.severity == "critical" for i in self.issues):
+        # Any high or critical failure → FAIL (reject) — don't let review overwrite this
+        elif self.fields_failed > 0 or any(i.severity in ("high", "critical") for i in self.issues):
             self.result = ValidationResult.FAIL
         # Medium severity issues → NEEDS_REVIEW
         elif self.fields_reviewed > 0:
             self.result = ValidationResult.NEEDS_REVIEW
-        # High severity but not critical (e.g. missing doc) → FAIL
-        elif self.fields_failed > 0:
-            self.result = ValidationResult.FAIL
         else:
             self.result = ValidationResult.NEEDS_REVIEW
 
@@ -307,6 +310,10 @@ class ValidationAgent:
 
     def _get_mandatory_fields(self, service_id: str, doc_type: str) -> List[str]:
         """Get mandatory fields for a specific document type."""
+        cfg_fields = self._thresholds.get(doc_type, {}).get("mandatory_fields")
+        if cfg_fields:
+            return list(cfg_fields)
+
         # Core mandatory fields for ALL document types
         core_mandatory = ["name", "date_of_birth", "document_number", "expiry_date"]
 
@@ -544,6 +551,7 @@ class ValidationAgent:
         import re
 
         def normalize_tokens(name: str) -> List[str]:
+            """Normalize a name into lowercase alphanumeric tokens, stripping common honorifics."""
             name = unicodedata.normalize('NFKD', name)
             name = ''.join(c for c in name if not unicodedata.combining(c))
             name = ''.join(c if c.isalnum() or c.isspace() else ' ' for c in name)
@@ -557,6 +565,7 @@ class ValidationAgent:
             return cleaned or tokens
 
         def normalize_concat(name: str) -> str:
+            """Normalize a name into a lowercase alphanumeric string with all whitespace and punctuation removed."""
             name = unicodedata.normalize('NFKD', name)
             name = ''.join(c for c in name if not unicodedata.combining(c))
             name = ''.join(c for c in name if c.isalnum())
@@ -600,13 +609,13 @@ class ValidationAgent:
         """Normalize an arbitrary date string to ISO YYYY-MM-DD format for comparison."""
         from datetime import datetime
 
-        if not date_str or not date_str.strip():
+        if not date_str or not str(date_str).strip():
             return None
 
-        date_str = date_str.strip()
+        date_str = str(date_str).strip()
 
         for fmt in [
-            "%Y-%m-%d", "%d/%m/%Y", "%d.%m.%Y", "%d-%m-%Y",
+            "%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d.%m.%Y", "%d-%m-%Y", "%m-%d-%Y",
             "%d %b %Y", "%d %B %Y", "%Y/%m/%d", "%d-%b-%Y",
             "%d-%B-%Y", "%Y.%m.%d", "%d %b, %Y", "%b %d, %Y"
         ]:
@@ -626,6 +635,8 @@ class ValidationAgent:
         for word in words:
             if len(word) <= 1:
                 masked.append(word)
+            elif len(word) == 2:
+                masked.append(word[0] + '*')
             else:
                 masked.append(word[0] + '*' * (len(word) - 2) + word[-1])
         return ' '.join(masked)

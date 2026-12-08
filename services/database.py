@@ -45,6 +45,7 @@ class User(Base):
     child_application_review_consents = relationship("ChildApplicationReviewConsent", back_populates="guardian", foreign_keys="ChildApplicationReviewConsent.guardian_user_id")
 
     def to_dict(self):
+        """Serialize the user record to a dictionary."""
         return {
             "user_id": self.user_id,
             "username": self.username,
@@ -80,6 +81,7 @@ class Application(Base):
     audit_logs = relationship("AuditLog", back_populates="application", cascade="all, delete-orphan")
 
     def to_dict(self):
+        """Serialize the application record to a dictionary."""
         return {
             "application_id": self.application_id,
             "user_id": self.user_id,
@@ -119,6 +121,7 @@ class Document(Base):
     user = relationship("User")
 
     def to_dict(self):
+        """Serialize the document record to a dictionary."""
         return {
             "document_id": self.document_id,
             "application_id": self.application_id,
@@ -158,6 +161,7 @@ class ChatSession(Base):
     messages = relationship("ChatMessage", back_populates="session", cascade="all, delete-orphan")
 
     def to_dict(self):
+        """Serialize the chat session record to a dictionary."""
         return {
             "session_id": self.session_id,
             "user_id": self.user_id,
@@ -190,6 +194,7 @@ class ChatMessage(Base):
     user = relationship("User")
 
     def to_dict(self):
+        """Serialize the chat message record to a dictionary."""
         return {
             "message_id": self.message_id,
             "session_id": self.session_id,
@@ -217,6 +222,7 @@ class AuditLog(Base):
     application = relationship("Application", back_populates="audit_logs")
 
     def to_dict(self):
+        """Serialize the audit log record to a dictionary."""
         return {
             "log_id": self.log_id,
             "user_id": self.user_id,
@@ -238,6 +244,7 @@ class Service(Base):
     created_at = Column(DateTime, server_default=func.now())
 
     def to_dict(self):
+        """Serialize the service record to a dictionary."""
         return {
             "service_id": self.service_id,
             "name": self.name,
@@ -362,6 +369,7 @@ class CollectionSession(Base):
     user = relationship("User")
 
     def to_dict(self):
+        """Serialize the collection session record to a dictionary."""
         return {
             "session_id": self.session_id,
             "user_id": self.user_id,
@@ -397,6 +405,7 @@ class ValidationRule(Base):
     __table_args__ = (Index("ix_validation_rules_service_doc", "service_id", "document_type"),)
 
     def to_dict(self):
+        """Serialize the validation rule record to a dictionary."""
         return {
             "id": self.id,
             "service_id": self.service_id,
@@ -442,6 +451,7 @@ class PolicyDocument(Base):
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def to_dict(self):
+        """Serialize the policy document record to a dictionary."""
         return {
             "policy_id": self.policy_id,
             "title": self.title,
@@ -471,6 +481,7 @@ class UserTermsAcceptance(Base):
     user = relationship("User")
 
     def to_dict(self):
+        """Serialize the user terms acceptance record to a dictionary."""
         return {
             "acceptance_id": self.acceptance_id,
             "user_id": self.user_id,
@@ -493,6 +504,7 @@ class GovernmentAgency(Base):
     created_at = Column(DateTime, server_default=func.now())
 
     def to_dict(self):
+        """Serialize the government agency record to a dictionary."""
         return {
             "agency_id": self.agency_id,
             "name": self.name,
@@ -515,6 +527,7 @@ class UserRole(Base):
     agency = relationship("GovernmentAgency")
 
     def to_dict(self):
+        """Serialize the user role record to a dictionary."""
         return {
             "role_id": self.role_id,
             "user_id": self.user_id,
@@ -546,6 +559,7 @@ class ApplicationConsent(Base):
     user = relationship("User")
 
     def to_dict(self):
+        """Serialize the application consent record to a dictionary."""
         return {
             "consent_id": self.consent_id,
             "application_id": self.application_id,
@@ -579,6 +593,7 @@ class DocumentAccessAudit(Base):
     created_at = Column(DateTime, server_default=func.now())
 
     def to_dict(self):
+        """Serialize the document access audit record to a dictionary."""
         return {
             "audit_id": self.audit_id,
             "document_id": self.document_id,
@@ -617,6 +632,7 @@ class ChildProfile(Base):
     review_consents = relationship("ChildApplicationReviewConsent", back_populates="child_profile", cascade="all, delete-orphan")
 
     def compute_age_band(self) -> Optional[str]:
+        """Compute the child's age band ('under_13', '13_to_17', or '18_plus') from date_of_birth."""
         try:
             dob = date.fromisoformat(self.date_of_birth)
             today = date.today()
@@ -631,6 +647,7 @@ class ChildProfile(Base):
             return None
 
     def get_age(self) -> Optional[int]:
+        """Return the child's age in years computed from date_of_birth, or None if invalid."""
         try:
             dob = date.fromisoformat(self.date_of_birth)
             today = date.today()
@@ -639,6 +656,7 @@ class ChildProfile(Base):
             return None
 
     def to_dict(self):
+        """Serialize the child profile record to a dictionary."""
         return {
             "profile_id": self.profile_id,
             "parent_user_id": self.parent_user_id,
@@ -679,6 +697,7 @@ class GuardianConsent(Base):
     child_profile = relationship("ChildProfile", back_populates="guardian_consents", foreign_keys=[child_profile_id])
 
     def to_dict(self):
+        """Serialize the guardian consent record to a dictionary."""
         return {
             "consent_id": self.consent_id,
             "guardian_user_id": self.guardian_user_id,
@@ -712,6 +731,7 @@ class PolicyAcceptance(Base):
     user = relationship("User", back_populates="policy_acceptances", foreign_keys=[user_id])
 
     def to_dict(self):
+        """Serialize the policy acceptance record to a dictionary."""
         return {
             "acceptance_id": self.acceptance_id,
             "user_id": self.user_id,
@@ -749,6 +769,7 @@ class ChildApplicationReviewConsent(Base):
     application = relationship("Application", foreign_keys=[application_id])
 
     def to_dict(self):
+        """Serialize the child application review consent record to a dictionary."""
         return {
             "consent_id": self.consent_id,
             "guardian_user_id": self.guardian_user_id,
@@ -780,6 +801,7 @@ class ChildAuditEvent(Base):
     created_at = Column(DateTime, server_default=func.now(), index=True)
 
     def to_dict(self):
+        """Serialize the child audit event record to a dictionary."""
         return {
             "event_id": self.event_id,
             "event_type": self.event_type,
@@ -799,6 +821,7 @@ class DatabaseService:
     """Database persistence service for Phase 3."""
 
     def __init__(self, config: dict):
+        """Initialize the database service with configuration."""
         self.config = config
         self.engine = None
         self.SessionLocal = None
@@ -848,6 +871,7 @@ class DatabaseService:
         if "sqlite" in str(self.engine.url):
             @event.listens_for(self.engine, "connect")
             def set_sqlite_pragma(dbapi_connection, connection_record):
+                """Enable WAL journal mode and foreign key constraints on SQLite connections."""
                 cursor = dbapi_connection.cursor()
                 cursor.execute("PRAGMA journal_mode=WAL")
                 cursor.execute("PRAGMA foreign_keys=ON")

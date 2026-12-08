@@ -14,10 +14,12 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 def get_state():
+    """Return the shared application state dictionary."""
     from app.main import app_state
     return app_state
 
 def _require_user(state, token: Optional[str]):
+    """Validate the auth token against the auth service and return the user, raising HTTPException on failure."""
     if not token:
         raise HTTPException(status_code=401, detail="Authentication token required.")
     auth = state.get("auth")

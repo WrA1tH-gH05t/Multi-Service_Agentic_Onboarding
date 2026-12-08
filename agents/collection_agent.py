@@ -126,7 +126,9 @@ class DocumentRequirement:
             "mandatory": self.mandatory,
             "submitted": self.submitted,
             "submitted_file_id": self.submitted_file_id,
+            "submitted_at": self.submitted_at.isoformat() if self.submitted_at else None,
             "extraction_ok": self.extraction_ok,
+            "extraction_fields": self.extraction_fields,
             "extraction_confidence": self.extraction_confidence,
             "upload_failures": self.upload_failures,
             "last_failure_reason": self.last_failure_reason,
@@ -356,11 +358,16 @@ class ApplicationSession:
 
         # Count submitted vs total
         total = len(self.document_requirements)
+        if total == 0:
+            return "No documents required."
         submitted = sum(1 for r in self.document_requirements.values() if r.submitted)
 
         if submitted > 0:
-            return f"Progress: {submitted}/{total} documents submitted. " \
-                   f"Next: please upload {self.get_next_required_document()}."
+            next_doc = self.get_next_required_document()
+            if next_doc:
+                return f"Progress: {submitted}/{total} documents submitted. " \
+                       f"Next: please upload {next_doc}."
+            return f"Progress: {submitted}/{total} documents submitted. All required documents received."
         else:
             first_req = next(iter(self.document_requirements))
             return f"Please upload your {first_req} to begin."
@@ -405,6 +412,7 @@ class ApplicationSession:
             "created_at": self.created_at.isoformat(),
             "last_updated": self.last_updated.isoformat(),
             "document_requirements": {k: v.to_dict() for k, v in self.document_requirements.items()},
+            "allowed_alternatives": getattr(self, "allowed_alternatives", {}),
             "submitted_file_ids": self.submitted_file_ids,
             "notes": self.notes,
         }
@@ -518,6 +526,7 @@ class CollectionAgent:
             req.last_failure_reason = req_data.get("last_failure_reason")
             session.document_requirements[doc_type] = req
         session.submitted_file_ids = data.get("submitted_file_ids", [])
+        session.allowed_alternatives = data.get("allowed_alternatives", {})
         session.conversation_history = data.get("conversation_history", [])
         session.notes = data.get("notes", [])
         return session
@@ -554,6 +563,7 @@ class CollectionAgent:
         session.service_name = service_name
         session.service_description = service_description
         session.processing_time = processing_time
+        session.allowed_alternatives = allowed_alternatives or {}
 
         # Store immutable requirements from catalogue
         if required_documents:
@@ -591,6 +601,11 @@ class CollectionAgent:
             Optional[ApplicationSession]: Matching ApplicationSession if found and authorized, else None.
         """
         session = self.sessions.get(session_id)
+        if not session and user_id:
+            session = self._restore_session(session_id, user_id)
+            if session:
+                self.sessions[session_id] = session
+                self.sessions_by_user[user_id] = session_id
         if session and user_id and session.user_id != user_id:
             return None
         return session
@@ -663,38 +678,37 @@ class CollectionAgent:
 
         # Check if this document type is required for this service
         if doc_type not in session.document_requirements:
-            # Maybe it's an alternative?
-            service_id = session.service_id
-            # We'll handle this in the routing layer
-            return {
-                "error": f"Document type '{doc_type}' is not a valid document for {session.service_name}",
-                "action": "rejected_wrong_type",
-                "message": f"This service requires: {', '.join(session.document_requirements.keys())}"
-            }
+            # Check if doc_type is an allowed alternative for any required document
+            alternatives = dict(getattr(session, "allowed_alternatives", {}) or {})
+            if not alternatives and self.repository:
+                service_def = self.repository.get_service(session.service_id)
+                if service_def:
+                    alternatives = service_def.get("allowed_alternatives", {})
+            matched_slot = None
+            for req_doc, alt_list in alternatives.items():
+                if doc_type in alt_list and req_doc in session.document_requirements:
+                    matched_slot = req_doc
+                    break
+            if matched_slot:
+                doc_type = matched_slot
+            else:
+                return {
+                    "error": f"Document type '{doc_type}' is not a valid document for {session.service_name}",
+                    "action": "rejected_wrong_type",
+                    "message": f"This service requires: {', '.join(session.document_requirements.keys())}"
+                }
 
         req = session.document_requirements[doc_type]
 
-        # Phase 3: Check for alternatives — if doc_type is already submitted,
-        # check if service accepts an alternative document
         if req.submitted:
-            service_def = None
-            if self.repository:
-                # Try to get service definition to check allowed_alternatives
-                service_def = self.repository.get_service(session.service_id)
-            if service_def:
-                alternatives = service_def.get("allowed_alternatives", {})
-                # If this document type has alternatives, check if user is submitting
-                # a valid alternative
-                alt_docs = alternatives.get(doc_type, [])
-                if alt_docs and file_id in req.submitted_file_id:
-                    return {
-                        "action": "rejected_duplicate",
-                        "message": f"You have already uploaded a {doc_type}. "
-                                   f"Alternatives accepted for this slot: {', '.join(alt_docs)}"
-                    }
+            if file_id == req.submitted_file_id:
+                return {
+                    "action": "rejected_duplicate",
+                    "message": f"You have already uploaded this {doc_type}. Uploading the same document twice is not allowed."
+                }
             return {
                 "action": "rejected_duplicate",
-                "message": f"You have already uploaded a {doc_type}. Uploading the same document twice is not allowed."
+                "message": f"You have already uploaded a {doc_type}. Replacing an already submitted document is not allowed."
             }
 
         if extraction_ok:
@@ -744,12 +758,14 @@ class CollectionAgent:
             if req.upload_failures >= 2:
                 # Hand off to validation agent
                 session.status = "exception"
+                self._persist_session(session)
                 return {
                     "action": "escalate_to_validation",
                     "message": f"The {doc_type} could not be read clearly after multiple attempts. "
                                 f"I will escalate this to a human validator."
                 }
 
+            self._persist_session(session)
             return {
                 "action": "retry",
                 "message": f"The {doc_type} image is not clear enough. Please try again with a "
@@ -817,8 +833,20 @@ class CollectionAgent:
             # Persist interrupted session
             self._persist_session(current)
 
+        service_def = self.repository.get_service(new_service_id) if self.repository else None
+        new_session_id = self.create_session(
+            user_id=user_id,
+            service_id=new_service_id,
+            service_name=service_def.get("name", new_service_id) if service_def else new_service_id,
+            service_description=service_def.get("description", "") if service_def else "",
+            processing_time=service_def.get("processing_time", "") if service_def else "",
+            required_documents=service_def.get("required_documents") if service_def else None,
+            allowed_alternatives=service_def.get("allowed_alternatives") if service_def else None,
+        )
+
         return {
             "action": "service_changed",
+            "new_session_id": new_session_id,
             "old_session_status": "interrupted" if current else None,
             "message": f"Your previous application for {current.service_name if current else 'the previous service'} has been paused. "
                        f"Starting a new application for the new service."
@@ -900,8 +928,13 @@ class CollectionAgent:
         Returns:
             Optional[str]: Inferred document type or None.
         """
-        # Simplified - in production this would use the DocumentClassifier
-        return None
+        if not file_type:
+            return None
+        normalized = file_type.strip().lower()
+        for doc_type in session.document_requirements:
+            if doc_type.lower() == normalized or doc_type.lower() in normalized:
+                return doc_type
+        return normalized
 
     def get_all_sessions_for_user(self, user_id: str) -> List[ApplicationSession]:
         """
@@ -938,5 +971,10 @@ class CollectionAgent:
             del self.sessions[session_id]
             if self.sessions_by_user.get(user_id) == session_id:
                 del self.sessions_by_user[user_id]
+            if self.repository and hasattr(self.repository, "delete_collection_session"):
+                try:
+                    self.repository.delete_collection_session(session_id, user_id)
+                except Exception:
+                    pass
             return True
         return False

@@ -18,6 +18,7 @@ import time
 API_BASE = "http://localhost:8000/api/v1"
 
 def render_developer_studio():
+    """Render the Developer Studio & Backend Inspector UI with debugging tabs."""
     st.markdown('<h2 style="color:#e4e6eb">🛠️ Developer Studio & Backend Inspector</h2>', unsafe_allow_html=True)
     st.caption("Deep visibility, internal pipeline debugging, and real-time backend state inspection.")
 

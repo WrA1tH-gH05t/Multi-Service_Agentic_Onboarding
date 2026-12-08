@@ -87,6 +87,7 @@ class CreateChildProfileRequest(BaseModel):
     @field_validator("full_name")
     @classmethod
     def validate_name(cls, v: str) -> str:
+        """Validate that the child's full name is non-empty, at least 2 characters, and uses valid characters."""
         if not v or not v.strip():
             raise ValueError("Child full name is required.")
         v_clean = v.strip()
@@ -99,6 +100,7 @@ class CreateChildProfileRequest(BaseModel):
     @field_validator("date_of_birth")
     @classmethod
     def validate_dob(cls, v: str) -> str:
+        """Validate ISO date of birth format and ensure the child is a minor under 18."""
         try:
             dob = date.fromisoformat(v.strip())
         except ValueError:
@@ -114,6 +116,7 @@ class CreateChildProfileRequest(BaseModel):
     @field_validator("relationship_type")
     @classmethod
     def validate_relationship(cls, v: str) -> str:
+        """Validate that the guardian relationship type is one of the allowed values."""
         allowed = {"parent", "legal_guardian", "caregiver", "authorized_caregiver"}
         if v.strip().lower() not in allowed:
             raise ValueError(f"Relationship type must be one of: {', '.join(sorted(allowed))}")

@@ -70,6 +70,7 @@ class GenerationService:
             return self.NATIONAL_ID_SCHEMA  # fallback
 
     def __init__(self, config: dict):
+        """Initialize the Ollama vision-language client from configuration."""
         self.host = config.get("host", "localhost")
         self.port = config.get("port", 11434)
         self.model = config.get("model", "qwen2.5vl:7b")

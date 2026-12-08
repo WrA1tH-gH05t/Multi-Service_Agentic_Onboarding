@@ -65,6 +65,7 @@ class RungResult:
     notes: str = ""
 
     def to_dict(self) -> dict:
+        """Serialize the rung result to a dictionary, excluding private fields."""
         return {
             "rung": self.rung.value,
             "success": self.success,
@@ -88,6 +89,7 @@ class ExtractionLadderResult:
     source_rung_by_field: Dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
+        """Serialize the extraction ladder result to a dictionary."""
         return {
             "document_type": self.document_type,
             "rungs": [r.to_dict() for r in self.rungs],
@@ -173,6 +175,7 @@ class ExtractionLadder:
         image_bytes: bytes = b"",
         text_only: bool = False,
     ):
+        """Initialize the extraction ladder with config, optional image bytes, and OCR-only flag."""
         self._image_bytes = image_bytes
         self._text_only = text_only
         self._config = config
@@ -790,6 +793,7 @@ class ExtractionLadder:
 
     @staticmethod
     def _levenshtein_distance(a: str, b: str) -> int:
+        """Compute the Levenshtein edit distance between two strings."""
         if len(a) < len(b):
             return ExtractionLadder._levenshtein_distance(b, a)
         if not b:

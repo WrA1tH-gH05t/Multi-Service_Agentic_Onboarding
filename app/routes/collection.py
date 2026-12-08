@@ -16,10 +16,12 @@ def get_state():
 
 _chat_sessions: dict = {}
 def _get_session_id(token: Optional[str] = None) -> str:
+    """Derive a chat session ID from an auth token, or return the anonymous ID."""
     if token:
         return f"session_{token[:16]}"
     return "session_anonymous"
 def _get_session(session_id: str) -> dict:
+    """Return the in-memory chat session state for ``session_id``, initializing it if needed."""
     if session_id not in _chat_sessions:
         _chat_sessions[session_id] = {
             "step": "welcome",

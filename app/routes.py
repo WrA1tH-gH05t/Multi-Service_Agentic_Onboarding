@@ -35,6 +35,7 @@ val_agent   = ValidationAgent()
 
 
 def _db():
+    """Open and return a PostgreSQL connection using RealDictCursor."""
     return psycopg2.connect(DB_DSN, cursor_factory=psycopg2.extras.RealDictCursor)
 
 
@@ -42,6 +43,7 @@ def _db():
 # Auth helpers
 # ------------------------------------------------------------------
 def _get_current_user(authorization: str = Header(...)) -> dict:
+    """Extract the Bearer token from the Authorization header and return the authenticated user."""
     token = authorization.removeprefix("Bearer ").strip()
     user = auth_svc.get_user_by_token(token)
     if not user:
@@ -85,6 +87,7 @@ def login(body: LoginRequest):
 
 @router.post("/auth/logout", tags=["Auth"])
 def logout(user: dict = Depends(_get_current_user), authorization: str = Header(...)):
+    """Invalidate the current user's authentication token."""
     token = authorization.removeprefix("Bearer ").strip()
     auth_svc.logout(token)
     return {"message": "Logged out successfully."}
@@ -241,6 +244,7 @@ def list_documents(
     application_id: Optional[int] = None,
     user: dict = Depends(_get_current_user),
 ):
+    """List documents owned by the current user, optionally filtered by application ID."""
     with _db() as conn:
         with conn.cursor() as cur:
             if application_id:
@@ -272,6 +276,7 @@ def list_documents(
 
 @router.post("/documents/{doc_id}/delete", tags=["Documents"])
 def delete_document(doc_id: int, user: dict = Depends(_get_current_user)):
+    """Delete a document owned by the current user by ID."""
     with _db() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -290,6 +295,7 @@ def delete_document(doc_id: int, user: dict = Depends(_get_current_user)):
 
 @router.get("/applications", tags=["Applications"])
 def list_applications(user: dict = Depends(_get_current_user)):
+    """List all applications belonging to the current user."""
     with _db() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -302,6 +308,7 @@ def list_applications(user: dict = Depends(_get_current_user)):
 
 @router.get("/applications/{app_id}", tags=["Applications"])
 def get_application(app_id: int, user: dict = Depends(_get_current_user)):
+    """Retrieve a single application by ID for the current user."""
     with _db() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -321,6 +328,7 @@ def get_application(app_id: int, user: dict = Depends(_get_current_user)):
 
 @router.get("/services", tags=["Services"])
 def get_services():
+    """Return all available services from the service catalog."""
     return catalog.get_all()
 
 
@@ -330,4 +338,5 @@ def get_services():
 
 @router.get("/health", tags=["Health"])
 def health():
+    """Return the API health status and version."""
     return {"status": "ok", "version": "2.1.0"}

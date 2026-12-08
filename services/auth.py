@@ -14,6 +14,7 @@ class UserAccount:
 
     def __init__(self, user_id: str, email: str, username: str, hashed_password: str,
                  created_at: datetime = None, full_name: str = None, birthday: str = None, gender: str = None):
+        """Initialize a user account with credentials and profile metadata."""
         self.user_id = user_id
         self.email = email
         self.username = username
@@ -27,6 +28,7 @@ class UserAccount:
         self.gender = gender
 
     def to_dict(self) -> dict:
+        """Serialize the user account to a dictionary."""
         return {
             "user_id": self.user_id,
             "email": self.email,

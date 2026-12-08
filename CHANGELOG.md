@@ -1,5 +1,24 @@
 # CHANGELOG — Multi-Service Agentic Onboarding System
 
+## [v2.5.8] — 2026-12-08 (Collection & Validation Agent Reliability, Privacy & Persistence Fixes)
+
+### Patch Updates & Bug Fixes
+- **Collection Agent (`agents/collection_agent.py`)**:
+  - Fixed lossy serialization in `DocumentRequirement.to_dict()` by including `submitted_at` and `extraction_fields`.
+  - Wired `get_session()` to call `_restore_session()` on cache miss so sessions survive restarts and multi-worker setups.
+  - Persisted failed extraction attempts and `exception` escalations, and updated `remove_session()` to clean up database records when supported.
+  - Stored `allowed_alternatives` on `ApplicationSession`, enabled alternative document routing in `submit_document()`, and fixed duplicate detection to use exact `file_id` equality.
+  - Fixed `handle_service_change()` to create and return `new_session_id`, guarded `get_status_message()` against empty requirements and `None` next-document, and implemented `_get_document_type_for_upload()`.
+- **Validation Agent (`agents/validation_agent.py`)**:
+  - Fixed `finalize()` ordering so `high`/`critical` failures are not masked as `NEEDS_REVIEW` when review items are present.
+  - Updated `add_review()` to record a `ValidationIssue` so `review_fields` is populated, and `add_issue()` to increment `fields_checked` for `high`/`critical` issues.
+  - Added US date format fallbacks (`%m/%d/%Y`, `%m-%d-%Y`) and non-string coercion in `_normalize_date()`.
+  - Wired `_get_mandatory_fields()` to respect `mandatory_fields` from `config.yaml` and updated `_mask_name()` to mask two-letter words.
+- **Project Demo**:
+  - Synced `Project Demo/walkthrough.html` with the latest walkthrough.
+
+---
+
 ## [v2.5.6] — 2026-11-29 (Security Hardening, Colloquial Vocabulary & Scope Guardrails)
 
 ### Patch Updates & Bug Fixes

@@ -199,6 +199,7 @@ class DeterministicRouter:
         config: Optional[dict] = None,
         db_service=None,  # DatabaseService instance for pgvector/trace
     ):
+        """Initialize the deterministic router with service catalog, thresholds, and optional database service."""
         self.catalog = catalog or ServiceCatalogService()
         # Load thresholds from config, fall back to defaults
         self.thresholds = dict(DEFAULT_THRESHOLDS)
@@ -694,6 +695,7 @@ class FAQGroundednessTester:
     """Tests that FAQ answers are grounded in actual service definitions."""
 
     def __init__(self, router: DeterministicRouter):
+        """Initialize the groundedness tester with a DeterministicRouter instance."""
         self.router = router
 
     def test_answer(self, question: str, answer: Optional[FAQAnswer]) -> dict:

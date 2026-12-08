@@ -237,7 +237,7 @@ async def lifespan(app: FastAPI):
         "║  PostgreSQL DB      →  postgresql://intake:***@localhost:5432/doc_intake ║\n"
         "║  MinIO Storage API  →  http://127.0.0.1:9000                         ║\n"
         "║  MinIO Web Console  →  http://127.0.0.1:9001                         ║\n"
-        "║    Bucket: onboarding-docs   User: minioadmin                        ║\n"
+        "║  Bucket: onboarding-docs   User: minioadmin                          ║\n"
         "║  Ollama API         →  http://127.0.0.1:11434                        ║\n"
         "╚══════════════════════════════════════════════════════════════════════╝\n",
         flush=True

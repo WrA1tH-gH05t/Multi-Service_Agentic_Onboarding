@@ -56,6 +56,7 @@ class StorageMetricsCollector:
     """Thread-safe in-memory enterprise metrics tracker."""
 
     def __init__(self):
+        """Initialize thread-safe counters for storage operations, errors, bytes, and latency."""
         self._lock = threading.Lock()
         self.operations_total: Dict[str, int] = {
             "upload": 0,
@@ -74,6 +75,7 @@ class StorageMetricsCollector:
         }
 
     def record_op(self, op: str, duration_sec: float, bytes_count: int = 0, error: Optional[str] = None):
+        """Record a storage operation's count, latency, transferred bytes, and optional error."""
         with self._lock:
             self.operations_total[op] = self.operations_total.get(op, 0) + 1
             if op in self.total_latency_ms:
@@ -98,6 +100,7 @@ class StorageMetricsCollector:
                 self.bytes_downloaded_total += bytes_count
 
     def get_metrics_snapshot(self) -> Dict[str, Any]:
+        """Return a thread-safe snapshot of operation counts, errors, bytes transferred, and average latencies."""
         with self._lock:
             avg_upload_ms = (
                 self.total_latency_ms["upload"] / self.operations_total["upload"]
@@ -181,6 +184,7 @@ class StorageService:
     """MinIO object storage service for document files with enterprise hardening."""
 
     def __init__(self, config: Optional[dict] = None):
+        """Initialize the MinIO storage service from config and environment variables."""
         config = config or {}
         endpoint = str(config.get("endpoint") or os.getenv("MINIO_ENDPOINT") or "127.0.0.1:9000").strip()
         secure = config.get("secure", os.getenv("MINIO_SECURE", "false"))
@@ -293,6 +297,7 @@ class StorageService:
             raise StorageUnavailable(self._last_error or "MinIO not reachable")
 
     def _mark_down(self, e: Exception) -> None:
+        """Mark the MinIO connection as down and record the error description."""
         self._connected = False
         self._last_error = self._describe(e)
         logger.warning(f"MinIO connection lost: {self._last_error}")

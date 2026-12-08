@@ -4273,5 +4273,370 @@ const CHAPTERS = [
       requestAnimationFrame(step);
     })();
 </script>
+<!-- ===== INTERACTIVE INSTRUCTOR (guided walkthrough layer) ===== -->
+<style>
+:root{--bg-space:#06130d!important;--accent:#1f9d68!important;--accent-glow:rgba(31,157,104,.30)!important;--accent-dark:#0b6b43!important;--primary:#0b8a52!important;--primary-glow:rgba(11,138,82,.35)!important;--border-focus:#1f9d68!important;--border-hairline:rgba(31,157,104,.14)!important;--border-medium:rgba(31,157,104,.28)!important;--danger:#d4a84b!important;--danger-glow:rgba(31,157,104,.30)!important;--success:#1f9d68!important;--text-muted:#8fb5a2!important}
+body{background:radial-gradient(120% 90% at 50% 0%,#0c2c1f 0%,#07170f 55%,#04100a 100%) fixed!important}
+#ambientCanvas{opacity:.55!important}
+.completion-failure-card{background:radial-gradient(circle at 50% 30%,rgba(31,157,104,.14) 0%,transparent 70%),rgba(5,22,15,.92)!important;border-color:rgba(31,157,104,.35)!important;box-shadow:none!important}
+.level-step-card.failed{background:rgba(8,40,28,.7)!important;border-color:rgba(31,157,104,.4)!important;box-shadow:none!important}
+.game-action-btn,.game-action-btn.retry-btn{background:linear-gradient(135deg,#0b7a4b 0%,#0a5c38 100%)!important}
+.disaster-overlay{background:rgba(3,18,11,.95)!important}.flash-white,.warp-flash,#warpFlash{background:#0b3a28!important}
+#disasterCanvas,#failedExplosionCanvas{filter:hue-rotate(131deg) brightness(.85) saturate(.8)}
+@keyframes redFlashPulse{0%{box-shadow:inset 0 0 80px rgba(31,157,104,.35)}100%{box-shadow:inset 0 0 180px rgba(31,157,104,.6)}}
+.disaster-overlay{box-shadow:inset 0 0 120px rgba(31,157,104,.5)!important}.disaster-content-box{background:rgba(4,22,14,.95)!important}
+.shockwave-ring{border-color:rgba(31,157,104,.8)!important}.disaster-details-grid{border-color:rgba(31,157,104,.3)!important;background:rgba(3,16,10,.7)!important}
+.level-step-card.failed .level-badge-num,.failure-alert-badge{background:#b8923f!important}
+.chaos-toggle-btn.armed{background:rgba(31,157,104,.22)!important}.game-action-btn.retry-btn{box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 8px 25px rgba(11,138,82,.45)!important}
+#cinemaContainer,#tabCinemaMode,#tabQuestMode,#btnLaunchCinema,#btnSwitchToCinemaAfterWin,#igLaunch{display:none!important}
+#igDocPreview{margin:12px auto;max-width:430px;text-align:center}#igDocPreview svg{width:100%;border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.45)}#igDocPreview small{display:block;margin-top:6px;color:#9aa4c0;font:11px system-ui}
+#igArch{position:fixed;top:12px;right:12px;z-index:99996;display:flex;align-items:center;gap:0;background:rgba(10,13,24,.82);border:1px solid #2a3350;border-radius:12px;padding:8px 10px;backdrop-filter:blur(6px);pointer-events:none;font:600 10px system-ui;color:#9aa4c0;opacity:0;transition:opacity .5s}
+#igArch.show{opacity:1}#igArch .n{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:58px;padding:6px 4px;border-radius:8px;border:1px solid #2a3350;transition:all .4s}
+#igArch .n b{font-size:15px}#igArch .n.on{border-color:var(--igC,#ff9f1c);color:#fff;box-shadow:0 0 14px rgba(255,159,28,.45);transform:translateY(-2px)}#igArch .n.fail{border-color:#d4a84b;color:#fff;background:rgba(212,168,75,.22);box-shadow:0 0 16px rgba(212,168,75,.6);animation:igsh .35s 3}#igArch .n.ok{border-color:#2ec27e;box-shadow:0 0 14px rgba(46,194,126,.5)}
+@keyframes igsh{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+#igArch .l{width:22px;height:2px;background:repeating-linear-gradient(90deg,#2a3350 0 4px,transparent 4px 8px)}#igArch .l.on{background:repeating-linear-gradient(90deg,var(--igC,#ff9f1c) 0 4px,transparent 4px 8px);animation:igflow .5s linear infinite}@keyframes igflow{to{background-position:8px 0}}
+#igBanner{position:fixed;left:50%;top:22%;transform:translate(-50%,10px);z-index:99996;pointer-events:none;opacity:0;text-align:center;color:#fff;font:700 28px system-ui;text-shadow:0 4px 24px rgba(0,0,0,.8);background:rgba(8,10,18,.55);padding:14px 30px;border-radius:14px;border:1px solid var(--igC,#ff9f1c)}
+#igBanner.go{animation:igban 2.1s ease both}@keyframes igban{0%{opacity:0;transform:translate(-50%,16px)}18%,78%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-8px)}}
+#igSet{position:absolute;bottom:calc(100% + 8px);right:0;width:270px;background:rgba(14,17,28,.97);border:1px solid #394264;border-radius:12px;padding:12px;display:none;flex-direction:column;gap:9px}#igSet.open{display:flex}#igSet label{display:flex;justify-content:space-between;align-items:center;gap:8px;font:12px system-ui}
+.ig-hl{animation:ighl 1.4s ease-in-out infinite}@keyframes ighl{50%{outline-offset:7px}}
+@media (prefers-reduced-motion:reduce){.ig-hl,#igBanner.go{animation:none}}
+#igPtr{position:fixed;left:0;top:0;width:30px;height:30px;z-index:99998;pointer-events:none;display:none;transition:transform .9s cubic-bezier(.45,.05,.15,1);filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
+#igPtr .ring{position:absolute;left:-8px;top:-8px;width:20px;height:20px;border-radius:50%;border:2px solid var(--igC,#ff9f1c);opacity:0}
+#igPtr.click .ring{animation:igr .5s ease-out}@keyframes igr{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(2.6)}}
+.ig-hl{outline:3px solid var(--igC,#ff9f1c)!important;outline-offset:4px;box-shadow:0 0 0 6px rgba(255,159,28,.2),0 0 28px rgba(255,159,28,.5)!important;transition:outline .2s}
+#igSub{position:fixed;left:50%;bottom:158px;transform:translateX(-50%);max-width:min(860px,92vw);z-index:99997;background:rgba(8,10,18,.88);color:#fff;padding:10px 18px;border-radius:10px;font:500 15px/1.45 system-ui,sans-serif;text-align:center;display:none;pointer-events:none;border:1px solid rgba(255,159,28,.4)}
+#igPanel{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;background:rgba(14,17,28,.95);color:#e8ecf5;border:1px solid rgba(255,159,28,.5);border-radius:14px;padding:8px 12px;font:12px system-ui,sans-serif;display:flex;flex-direction:column;gap:6px;width:min(760px,94vw);box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#igPanel .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#igPanel button{background:#1d2335;color:#e8ecf5;border:1px solid #394264;border-radius:8px;padding:5px 10px;cursor:pointer;font:600 12px system-ui}
+#igPanel button:hover:not(:disabled){background:#2a3350}#igPanel button:disabled{opacity:.4;cursor:default}
+#igPanel button.pri{background:#ff9f1c;color:#111;border-color:#ff9f1c}
+#igBar{display:flex;gap:2px;height:7px}#igBar i{flex:1;background:#2a3350;border-radius:2px}#igBar i.q{background:#35507a}#igBar i.c{background:#6b3a3a}#igBar i.done{background:#2ec27e}#igBar i.cur{background:#ff9f1c}
+#igState{font:700 10px ui-monospace,monospace;letter-spacing:.08em;color:#ff9f1c}
+#igLaunch{position:fixed;right:16px;bottom:16px;z-index:99999;background:#ff9f1c;color:#111;border:0;border-radius:999px;padding:12px 18px;font:700 14px system-ui;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+</style>
+<div id="igPtr"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M3 2l7 19 3-8 8-3z" style="fill:var(--igC,#ff9f1c)" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="ring"></span></div>
+<div id="igSub" aria-live="polite"></div><div id="igBanner"></div>
+<div id="igArch" aria-hidden="true"><div class="n" data-n="api"><b>⚡</b>FastAPI</div><div class="l"></div><div class="n" data-n="store"><b>🛡</b>Storage</div><div class="l"></div><div class="n" data-n="minio"><b>🗄</b>MinIO</div><div class="l"></div><div class="n" data-n="db"><b>🐘</b>Postgres</div><div class="l"></div><div class="n" data-n="vlm"><b>👁</b>Qwen-VL</div></div>
+<button id="igLaunch">🎓 Start Guided Demo</button>
+<div id="igPanel" style="display:none" role="region" aria-label="Guided walkthrough controls">
+  <div class="row"><b id="igTitle" style="flex:1">—</b><span id="igState">IDLE</span></div>
+  <div id="igBar"></div>
+  <div id="igMeta" style="color:#9aa4c0"></div>
+  <div id="igSet" role="dialog" aria-label="Demo settings"><b>Customize</b>
+   <label>Narration speed <input id="sRate" type="range" min=".75" max="1.25" step=".05" value=".96"></label>
+   <label>Pointer speed <select id="sPm"><option value="1.6">Slow</option><option value="1" selected>Normal</option><option value=".6">Fast</option></select></label>
+   <label>Accent <select id="sAcc"><option value="auto">Auto</option><option value="uk">British</option><option value="us">American</option><option value="au">Australian</option><option value="in">Indian</option></select></label>
+   <div style="display:flex;gap:6px;align-items:center"><button id="sTest">▶ Test voice</button></div><div id="sNote" style="font:11px/1.4 system-ui;color:#9aa4c0"></div>
+   <label>Subtitles <input id="sSubs" type="checkbox" checked></label>
+   <label>Subtitle size <select id="sSz"><option value="13">Small</option><option value="15" selected>Medium</option><option value="19">Large</option></select></label>
+   <label>Architecture strip <input id="sArch" type="checkbox" checked></label>
+   <label>Accent colour <input id="sCol" type="color" value="#ff9f1c"></label></div>
+  <div class="row">
+    <button id="igPause">⏸ Pause</button><button id="igTake" class="pri">🖱 Take Over</button><button id="igResume" disabled>▶ Resume Guide</button>
+    <button id="igReplay">↺ Replay Scene</button><button id="igSkip">⏭ Skip Scene</button><button id="igRestart">⟲ Restart</button><button id="igFS" title="Toggle fullscreen">⛶ Fullscreen</button><button id="igGear" aria-expanded="false" title="Settings">⚙ Settings</button><select id="igVoice" aria-label="Narrator voice" style="background:#1d2335;color:#e8ecf5;border:1px solid #394264;border-radius:8px;padding:5px;max-width:230px;font:12px system-ui"><option value="">Voice: auto (most natural)</option></select>
+  </div>
+</div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const vis = e => !!e && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden';
+class Abort extends Error {}
+const G = { state: 'IDLE', gen: 0, idx: 0 };
+const chk = g => { if (g !== G.gen) throw new Abort(); };
+const sleep = (ms, g) => new Promise(r => setTimeout(r, ms)).then(() => chk(g));
+async function until(cond, g, max = 20000) { const t = Date.now(); while (!cond()) { await sleep(120, g); if (Date.now() - t > max) return false; } return true; }
+const filmStart = id => CHAPTERS.slice(0, id).reduce((s, c) => s + c.duration, 0);
+const fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+const filmRange = ids => ids ? `Film ${fmt(filmStart(ids[0]))}–${fmt(filmStart(ids[ids.length - 1]) + CHAPTERS[ids[ids.length - 1]].duration)} (Acts ${ids.map(i => CHAPTERS[i].numeral).join(', ')})` : 'No film counterpart: derived from the app\u2019s chaos-lab code';
+
+const cfg = { acc: 'auto', rate: .96, pm: 1, subs: true, arch: true, sz: 15, col: '#ff9f1c' };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('igCfg') || '{}')); } catch (e) {}
+let hlEl = null, ptrPos = { x: 40, y: 40 };
+const ptr = $('igPtr'), sub = $('igSub');
+function hl(el) { if (hlEl) hlEl.classList.remove('ig-hl'); hlEl = el || null; if (el) el.classList.add('ig-hl'); }
+async function point(el, g) {
+  if (!el) return; hl(el); ptr.style.display = 'block';
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' }); await sleep(550, g);
+  const r = el.getBoundingClientRect();
+  ptrPos = { x: Math.min(innerWidth - 30, Math.max(0, r.left + r.width * .6)), y: Math.min(innerHeight - 30, Math.max(0, r.top + r.height * .55)) };
+  ptr.style.transitionDuration = (0.9 * cfg.pm) + 's'; ptr.style.transform = `translate(${ptrPos.x}px,${ptrPos.y}px)`; await sleep(900 * cfg.pm, g);
+}
+async function click(el, g) {
+  if (!el) return; await point(el, g); ptr.classList.remove('click'); void ptr.offsetWidth; ptr.classList.add('click');
+  await sleep(300, g); el.click(); await sleep(500, g);
+}
+/* ---- natural narration: best voice per accent, phrase-level prosody, spoken-form text ---- */
+const LANGS = { uk: 'en-GB', us: 'en-US', au: 'en-AU', in: 'en-IN' }, ALAB = { uk: 'British', us: 'American', au: 'Australian', in: 'Indian' };
+const NATURAL = /natural|neural|online|premium|enhanced|siri|multilingual/i, GOOD = /google|samantha|ava\b|serena|daniel|karen|moira|tessa|allison|susan|jenny|aria|sonia|libby|ryan|guy|davis|natasha|william|neerja|prabhat|kate|oliver/i, BAD = /espeak|compact|novelty|whisper|zarvox|bad news|bells|boing|bubbles|cellos|deranged|good news|hysterical|pipe organ|trinoids|albert|fred|junior|kathy|ralph/i;
+const HINT = { uk: /sonia|ryan|libby|maisie|thomas|daniel|serena|kate|oliver|arthur|british|united kingdom/i, us: /aria|jenny|guy|michelle|davis|steffan|samantha|ava\b|allison|susan|zira|david|american|united states/i, au: /natasha|william|annette|carly|darren|duncan|elsie|freya|joanne|ken\b|kim\b|neil|tim\b|tina|catherine|karen|lee\b|austral/i, in: /neerja|prabhat|heera|ravi|veena|rishi|aditi|kajal|india/i };
+let chosenVoiceURI = '';
+const nl = l => String(l).replace('_', '-').toLowerCase();
+const enVoices = () => (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(v => /^en/i.test(v.lang) && !BAD.test(v.name));
+const acc = () => (typeof chosenAccent !== 'undefined' ? chosenAccent : 'auto');
+function accentVoices(a, all = enVoices()) { if (a === 'auto') return all; const w = LANGS[a].toLowerCase(); let m = all.filter(v => nl(v.lang).startsWith(w)); if (!m.length) m = all.filter(v => HINT[a].test(v.name) && (a !== 'us' || nl(v.lang).startsWith('en-us')) ); return m; }
+const rank = p => p.find(v => NATURAL.test(v.name)) || p.find(v => GOOD.test(v.name)) || p.find(v => !v.localService) || p[0];
+function bestVoice() {
+  const all = enVoices(); if (!all.length) return null;
+  if (chosenVoiceURI) { const m = all.find(v => v.voiceURI === chosenVoiceURI); if (m) return m; }
+  const a = acc(); let pool = a === 'auto' ? accentVoices('uk', all) : accentVoices(a, all);
+  return rank(pool.length ? pool : all);
+}
+function voiceNote() {
+  const a = acc(), v = bestVoice(); if (!v) return 'No English voices found on this device, so captions only.';
+  const miss = a !== 'auto' && !accentVoices(a).length;
+  return (miss ? `No ${ALAB[a]} English voice is installed on this device, so I\u2019m using ${v.name}. Add one in your system speech settings. ` : '') + `Voice: ${v.name} (${v.lang})` + (NATURAL.test(v.name) ? ' · natural' : ' · standard. For a more human voice try Microsoft Edge (Natural voices) or install enhanced voices in your OS.');
+}
+function fillVoices() {
+  const sel = $('igVoice'); if (!sel) return; const cur = sel.value, a = acc(), pool = a !== 'auto' && accentVoices(a).length ? accentVoices(a) : enVoices();
+  sel.innerHTML = '<option value="">Voice: auto (most natural)</option>' + pool.map(v => `<option value="${v.voiceURI}">${v.name} (${v.lang})</option>`).join(''); sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
+  ['uk', 'us', 'au', 'in'].forEach(k => { const o = $('sAcc') && $('sAcc').querySelector(`[value="${k}"]`); if (o) o.textContent = ALAB[k] + (accentVoices(k).length ? '' : ' (not installed)'); });
+  const n = $('sNote'); if (n) n.textContent = voiceNote();
+}
+if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', fillVoices);
+const spoken = t => t.replace(/FastAPI/g, 'Fast A P I').replace(/MinIO/g, 'Min I O').replace(/PostgreSQL/g, 'Postgres Q L').replace(/SHA-256/g, 'S H A two fifty six').replace(/\bHTTP\b/g, 'H T T P').replace(/\bTCP\b/g, 'T C P').replace(/\bQwen\b/g, 'Chwen').replace(/\bID\b/g, 'I D').replace(/\bAPI\b/g, 'A P I').replace(/\b413\b/g, 'four thirteen').replace(/\b503\b/g, 'five oh three').replace(/\bVL\b/g, 'V L');
+function phrases(text) {
+  const out = []; (text.match(/[^.!?]+[.!?]+["\u2019]?|[^.!?]+$/g) || [text]).forEach(s => {
+    s = s.trim(); if (!s) return; if (s.split(/\s+/).length <= 15) { out.push({ t: s, end: true }); return; }
+    const parts = s.replace(/([,;:])\s+/g, '$1|').split('|'); let cur = '';
+    parts.forEach((p, i) => { cur = cur ? cur + ' ' + p : p; if (cur.split(/\s+/).length >= 6 || i === parts.length - 1) { out.push({ t: cur, end: i === parts.length - 1 }); cur = ''; } });
+  }); return out;
+}
+function speakNarr(text, g) {
+  return new Promise(res => {
+    const ps = phrases(text); let i = 0, done = false, wd, prevEnd = true;
+    const fin = () => { if (!done) { done = true; clearTimeout(wd); res(); } };
+    wd = setTimeout(fin, text.split(/\s+/).length * 750 + 7000);
+    const next = () => {
+      if (g !== G.gen || i >= ps.length) return fin();
+      const c = ps[i++], u = new SpeechSynthesisUtterance(spoken(c.t)), v = bestVoice(), a = acc();
+      if (v) { u.voice = v; u.lang = v.lang; } else if (a !== 'auto') u.lang = LANGS[a];
+      const q = /\?$/.test(c.t), wob = () => (Math.random() - .5);
+      u.rate = Math.min(1.4, Math.max(.6, cfg.rate * (.97 + Math.random() * .06 - (c.t.length > 90 ? .02 : 0))));
+      u.pitch = Math.min(1.4, Math.max(.8, 1 + (prevEnd ? .03 : 0) + (c.end ? (q ? .08 : -.04) : .01) + wob() * .04)); u.volume = 1;
+      const wasEnd = c.end;
+      u.onend = () => { prevEnd = wasEnd; setTimeout(next, wasEnd ? 330 + Math.random() * 150 : 130 + Math.random() * 70); };
+      u.onerror = e => { if (e.error === 'canceled' || e.error === 'interrupted') fin(); else setTimeout(next, 50); };
+      try { speechSynthesis.speak(u); } catch (e) { fin(); }
+    };
+    next();
+  });
+}
+async function say(text, g) {
+  sub.textContent = text; sub.style.display = cfg.subs ? 'block' : 'none';
+  const words = text.split(/\s+/).length;
+  if (typeof voiceEnabled !== 'undefined' && voiceEnabled && window.speechSynthesis && 'SpeechSynthesisUtterance' in window) {
+    speechSynthesis.cancel(); await sleep(80, g); await speakNarr(text, g); chk(g);
+  } else await sleep(words * 300, g);
+  await sleep(350, g);
+}
+const step = async (g, at, text, act) => { await point(typeof at === 'string' ? $(at) || document.querySelector(at) : at, g); await say(text, g); if (act) { await act(); chk(g); } };
+const name = () => getCustomerFirstName();
+
+
+/* lock the starfield to ONE dark green (was light green / dark green / red) */
+(function lockStars() { try { warpStars.forEach(s => { s.color = '#1f8a5c'; }); } catch (e) {} })(); setInterval(() => { try { warpStars.forEach(s => { s.color = '#1f8a5c'; }); } catch (e) {} }, 1500);
+/* ---- one voice only: block the app's own narration while the guide speaks ---- */
+const _speak = speakText, _intro = speakLevelIntro; let mine = false; /* guide speaks via speakNarr, so the app's own speakText stays silent while guiding */
+const appVoiceOK = () => G.state === 'MANUAL_CONTROL' || G.state === 'COMPLETED';
+speakText = t => { if (!appVoiceOK()) return; return _speak(t); };
+playTour = () => {}; resumeSpeech = () => {}; try { if (isPlaying) pauseTour(); } catch (e) {} try { stopSpeech(); } catch (e) {}
+speakLevelIntro = l => { if (!appVoiceOK()) return; return _intro(l); };
+
+/* ---- fictional specimen documents (clearly marked; not real IDs) ---- */
+const FIELDS = { dob: '12 APR 1990', exp: '14 JUN 2031' };
+const esc = s => String(s).replace(/[<>&"]/g, '');
+function specimen(kind) {
+  const N = esc((getCustomerName() || 'Layla Al Mansoori')).toUpperCase();
+  const T = { 'National ID Card': ['#0b5d4a', '#e8f3ee', 'UNITED ARAB EMIRATES · IDENTITY CARD', [['ID NUMBER', '784-1990-1234567-1'], ['NAME', N], ['DATE OF BIRTH', FIELDS.dob], ['NATIONALITY', 'ARE'], ['EXPIRY', FIELDS.exp]]],
+    'Passport': ['#4a1f3d', '#f4ecf1', 'PASSPORT · BIOMETRIC DATA PAGE', [['PASSPORT NO', 'P1234567'], ['SURNAME / GIVEN NAMES', N], ['DATE OF BIRTH', FIELDS.dob], ['NATIONALITY', 'ARE'], ['DATE OF EXPIRY', FIELDS.exp]]],
+    'Driving Licence': ['#7a1d1d', '#f7eded', 'DUBAI · DRIVING LICENCE', [['LICENCE NO', 'DXB-4455667'], ['NAME', N], ['DATE OF BIRTH', FIELDS.dob], ['CLASS', 'LIGHT VEHICLE (3)'], ['EXPIRY', FIELDS.exp]]] }[kind];
+  if (!T) return '';
+  const rows = T[3].map((r, i) => `<text x="150" y="${78 + i * 30}" font-size="8" fill="#555" font-family="Arial">${r[0]}</text><text x="150" y="${90 + i * 30}" font-size="13" font-weight="700" fill="#111" font-family="monospace">${r[1]}</text>`).join('');
+  const mrz = kind === 'Passport' ? '<text x="16" y="236" font-size="11" font-family="monospace" fill="#333">P&lt;ARE' + N.replace(/ /g, '&lt;').slice(0, 24) + '&lt;&lt;&lt;&lt;&lt;&lt;SPECIMEN</text>' : '';
+  return `<svg viewBox="0 0 420 260" role="img" aria-label="${kind} specimen"><rect width="420" height="260" rx="14" fill="${T[1]}"/><rect width="420" height="40" rx="14" fill="${T[0]}"/><rect y="26" width="420" height="14" fill="${T[0]}"/><text x="16" y="26" font-size="12.5" font-weight="700" fill="#fff" font-family="Arial">${T[2]}</text><rect x="16" y="58" width="110" height="140" rx="6" fill="#cfd6d3" stroke="#999"/><circle cx="71" cy="106" r="26" fill="#8f9a96"/><path d="M26 198c4-38 24-50 45-50s41 12 45 50z" fill="#8f9a96"/>${rows}${mrz}<text x="210" y="150" text-anchor="middle" font-size="46" font-weight="800" fill="#c0392b" opacity=".18" transform="rotate(-18 210 150)" font-family="Arial">SPECIMEN</text></svg>`;
+}
+function updatePreview() {
+  const box = $('igDocPreview'); if (!box || !quest3Service) return; const d = level3Docs()[activeSlot]; if (!d) return;
+  box.innerHTML = specimen(d.n) + `<small>Fictional specimen for demonstration only. Not a real document.${slotDone[activeSlot] ? ' Extracted (simulated): name, date of birth, number, expiry.' : ''}</small>`;
+}
+const _paint = paintSlots; paintSlots = () => { _paint(); updatePreview(); };
+const dp = document.createElement('div'); dp.id = 'igDocPreview'; $('docSlots').after(dp);
+
+const DOCN = { 'National ID Card': 'First the Emirates ID. This is a fictional specimen made for the demo. The system asks for a government-issued ID, and before any model sees the file, its type and size are checked.',
+  'Passport': 'Next, the passport biometric page. Premium needs it so the identity on the ID can be cross-checked against a second, independent document.',
+  'Driving Licence': 'This is a Dubai driving licence specimen. Mobility and rental services require it to confirm the applicant is permitted to drive.' };
+async function scanLoop(g) {
+  while (currentQuestLevel === 3 && !vis($('btnProceedToVerify'))) {
+    if (!isScanning && !$('btnStartScan').hasAttribute('disabled')) {
+      await step(g, 'igDocPreview', DOCN[level3Docs()[activeSlot].n] || 'Next document.');
+      await step(g, 'btnStartScan', 'I start the upload. The bytes are streamed, hashed with SHA-256, and stored under this tenant\u2019s namespace in MinIO.', async () => { if (!isScanning) await click($('btnStartScan'), g); });
+    }
+    await point($('scanProgressWrap'), g); await until(() => !isScanning, g, 20000); await sleep(700, g);
+    if (currentQuestLevel === 3) await say('The vision model reads the image directly and returns structured fields: name, date of birth, document number and expiry, each with a confidence score. No separate OCR step is needed.', g);
+  }
+}
+
+/* ---- idempotent state helpers: never repeat an action the user already did ---- */
+async function toLevel3(g, svc = 'basic') {
+  for (let i = 0; i < 8; i++) {
+    const l = currentQuestLevel;
+    if (l === 3 && !isScanning) return;
+    if (l === 5) await click(vis($('cardApplicationFailed')) ? $('btnTryAgainQuest') : $('btnRestartQuest'), g);
+    else if (l === 1) await click($('btnLoginProceed'), g);
+    else if (l === 2) { await click(document.querySelector(`[data-service="${svc}"]`), g); await click($('btnNextToScan'), g); }
+    else if (l === 4) await click($('btnConfirmCommit'), g);
+    await sleep(900, g);
+  }
+}
+async function restartFlow(g, svc = 'basic') {
+  if (currentQuestLevel === 5) { const failed = vis($('cardApplicationFailed')); await step(g, failed ? 'btnTryAgainQuest' : 'btnRestartQuest', failed ? 'After a failure the application starts over from stage one. Nothing from the failed attempt is carried forward.' : 'Each new attempt starts from stage one.', async () => { await click($(failed ? 'btnTryAgainQuest' : 'btnRestartQuest'), g); }); }
+  if (currentQuestLevel === 1) await step(g, 'btnLoginProceed', 'Back at stage one, sign in again.', async () => { await click($('btnLoginProceed'), g); });
+  if (currentQuestLevel === 2) await step(g, document.querySelector(`[data-service="${svc}"]`), 'Stage two, choose the service again.', async () => { await click(document.querySelector(`[data-service="${svc}"]`), g); await click($('btnNextToScan'), g); });
+  await toLevel3(g, svc);
+}
+const armed = id => $(id).classList.contains('armed');
+
+/* ---- scene factory for the four chaos scenarios ---- */
+const chaos = (id, title, btn, intro, during, after) => ({ id, sec: 'c', title, film: null, async run(g) {
+  await step(g, btn, intro, async () => { if (!armed(btn)) await click($(btn), g); });
+  await restartFlow(g);
+  await step(g, 'btnStartScan', 'Now I start the upload and scan, which sends the document through the real pipeline with the fault armed.', async () => { if (!isScanning) await click($('btnStartScan'), g); });
+  await until(() => $('disasterOverlay').classList.contains('active') || vis($('cardApplicationFailed')), g, 15000);
+  archSet(['api', 'store', 'minio'], [FAILN[id]]); hl($('disasterOverlay')); await say(during, g);
+  if ($('disasterOverlay').classList.contains('active')) await click($('btnDisasterAcknowledge'), g);
+  await until(() => vis($('cardApplicationFailed')), g, 8000);
+  await point($('cardApplicationFailed'), g); archSet(['api', 'store', 'minio'], [], ['db']); await say(after, g);
+  if (armed(btn)) await click($(btn), g);
+} });
+
+const S = [
+ { id: 'intro', sec: 'q', q: 0, title: 'Meet the system', film: [0, 1], async run(g) {
+   if (isCinemaMode) setMode(false); await sleep(600, g);
+   await step(g, 'questStep1', 'Welcome. I\u2019ll show you a multi-service onboarding system from the customer\u2019s side, and then from the engineer\u2019s side, by breaking it on purpose. A customer signs in, picks a service, uploads identity documents, and the system verifies them. Behind that: a FastAPI gateway, a StorageService, MinIO object storage, PostgreSQL for records and the audit trail, and a Qwen vision model that reads documents directly.', 0);
+   await step(g, 'questStep3', 'You can pause me at any moment, or take over and use the controls yourself. I\u2019ll only operate the real screens, and I\u2019ll never touch real files or infrastructure.'); } },
+ { id: 'l1', sec: 'q', q: 1, title: 'Stage 1 · Customer authentication', film: [0], async run(g) {
+   if (currentQuestLevel > 1) return; hl($('levelView1'));
+   await step(g, 'inputCustomerName', `Stage one identifies the applicant. The passport name, email and national ID are required because every document, record and audit entry afterwards is tied to this identity. Here the applicant is ${name()}.`);
+   await step(g, 'inputNationalId', 'The national ID number is the anchor that later checks compare against. If this does not match the documents uploaded, the application will not pass verification.');
+   await step(g, 'inputTenantPartition', 'The tenant namespace is locked. It partitions storage so one customer\u2019s files can never be reached from another tenant\u2019s session.');
+   await step(g, 'btnLoginProceed', 'If a required field were missing, this step would refuse to continue. With valid credentials, I proceed.', async () => { if (currentQuestLevel === 1) await click($('btnLoginProceed'), g); }); } },
+ { id: 'l2', sec: 'q', q: 2, title: 'Stage 2 · Service discovery', film: [2, 3], async run(g) {
+   if (currentQuestLevel > 2) return;
+   await step(g, document.querySelector('[data-service="basic"]'), 'Stage two is the service catalogue. Three services are live. Basic Registration needs a national ID. Mobility and Rental needs a driving licence.');
+   await step(g, document.querySelector('[data-service="premium"]'), 'Premium and Cross Border needs two documents, the national ID and a passport, and takes longer because the two are cross-checked against each other.');
+   const soon = document.querySelector('[data-service="soon-1"]');
+   await step(g, soon, 'Other services are recognised but not available yet. Let me select one to show how the system handles it.', async () => { if (currentQuestLevel === 2) { await click(soon, g); await click($('btnNextToScan'), g); } });
+   if (vis($('soonNotice'))) await step(g, 'soonNotice', 'The agent explains the service is coming soon and does not let the application continue. Restrictions are enforced, never bypassed.');
+   await step(g, document.querySelector('[data-service="premium"]'), 'I\u2019ll choose Premium and Cross Border, since it exercises the most checks.', async () => { if (currentQuestLevel === 2) { await click(document.querySelector('[data-service="premium"]'), g); await click($('btnNextToScan'), g); } }); } },
+ { id: 'l3', sec: 'q', q: 3, title: 'Stage 3 · Document upload & scan', film: [4, 5, 6, 7], async run(g) {
+   if (currentQuestLevel > 3) return;
+   await step(g, 'docSlots', 'Stage three collects documents one at a time, exactly as the chosen service requires. The customer is never left guessing about what is needed next.');
+   await step(g, 'docSizeDisplay', 'Uploads are checked before any model sees them: file type and size are validated first, so bad input is rejected cheaply.');
+   await scanLoop(g);
+   if (currentQuestLevel === 3) await step(g, 'btnProceedToVerify', 'Both documents are in. Success is only reported once each file has fully arrived. Now to verification.', async () => { await click($('btnProceedToVerify'), g); }); } },
+ { id: 'l4', sec: 'q', q: 4, title: 'Stage 4 · Verification & confirmation', film: [8], async run(g) {
+   if (currentQuestLevel > 4) return;
+   await step(g, 'levelView4', 'Stage four validates what was extracted. For Premium, the ID and the passport must agree on name and date of birth, and neither may be expired. Both specimens carry the same name and birth date, so they agree. A mismatch would never be silently accepted; it would be flagged with a reason.');
+   await step(g, 'btnConfirmCommit', 'Only when the checks pass do we commit. This is the last step before data is written permanently.', async () => { if (currentQuestLevel === 4) await click($('btnConfirmCommit'), g); });
+   await until(() => currentQuestLevel === 5, g, 15000); } },
+ { id: 'l5', sec: 'q', q: 5, title: 'Stage 5 · Sealed application', film: [9], async run(g) {
+   await sleep(1200, g);
+   if (vis($('cardApplicationSuccess'))) await step(g, 'cardApplicationSuccess', 'The application is sealed with a cryptographic audit record, and every step is logged for traceability. A real system ends in complete, incomplete, or needs human review, always with reasons, and doubts go to a person, never into a silent approval.'); } },
+ { id: 'mob', sec: 'q', q: 0, title: 'Second service · Dubai driving licence', film: [2], async run(g) {
+   if (currentQuestLevel === 5 && vis($('cardApplicationSuccess'))) await step(g, 'btnRestartQuest', 'Now a different service, to show a different document. I restart the application for a new customer journey.', async () => { await click($('btnRestartQuest'), g); });
+   if (currentQuestLevel === 1) await click($('btnLoginProceed'), g);
+   if (currentQuestLevel === 2) await step(g, document.querySelector('[data-service="mobility"]'), 'Mobility and Rental requires only a driving licence.', async () => { await click(document.querySelector('[data-service="mobility"]'), g); await click($('btnNextToScan'), g); });
+   await until(() => currentQuestLevel >= 3, g, 8000);
+   if (currentQuestLevel === 3) { await scanLoop(g); if (vis($('btnProceedToVerify'))) await click($('btnProceedToVerify'), g); }
+   if (currentQuestLevel === 4) await step(g, 'btnConfirmCommit', 'With a single document there is no cross-document comparison, but the same rules apply: valid, readable, and not expired. Commit.', async () => { await click($('btnConfirmCommit'), g); });
+   await until(() => currentQuestLevel === 5, g, 15000); await sleep(1000, g);
+   await say('Two services, three document types, one pipeline. Next, the part engineers care about most: what happens when things go wrong.', g); } },
+ { id: 'cintro', sec: 'c', title: 'Entering the Chaos Lab', film: null, async run(g) {
+   await step(g, 'btnDisarmAllChaos', 'Now the Chaos Injection Lab. Each switch arms a simulated fault inside the app. Only one fault can be armed at a time, so every failure is isolated and easy to diagnose. Nothing real is touched: no real files, databases or storage are harmed. Let me clear any armed faults first.', async () => { if (['cChaosDrop', 'cChaosLimit', 'cChaosTraversal', 'cChaosOutage'].some(armed)) await click($('btnDisarmAllChaos'), g); }); } },
+ chaos('c1', 'Chaos 1 · Sever socket at 70%', 'cChaosDrop',
+   'Scenario one: sever the socket at seventy percent. This simulates the client\u2019s TCP connection dropping mid-upload. I arm it.',
+   'The stream ended before the end of the file, so the server holds a partial object in MinIO. The StorageService detects the severed connection and deletes that fragment.',
+   'The rollback is atomic: MinIO is purged and the database write is blocked. An incomplete upload must never count as success, or a truncated document could be processed as if it were whole.'),
+ chaos('c2', 'Chaos 2 · File over 50 MB', 'cChaosLimit',
+   'Scenario two: the file size limit. In this lab the ceiling is fifty megabytes, and arming this swaps in a seventy-eight point four megabyte test file.',
+   'The gateway rejects the request with HTTP 413, Payload Too Large. Notice it happens almost immediately, before any storage write or model call.',
+   'Rejecting early protects memory and GPU time. An oversized body is refused cheaply instead of being buffered and processed first.'),
+ chaos('c3', 'Chaos 3 · Path traversal', 'cChaosTraversal',
+   'Scenario three: path traversal. The filename carries dot dot slash sequences, an attempt to escape the tenant folder and reach files such as etc shadow.',
+   'StorageService\u2019s safe key function detects the illegal sequence and blocks it before contacting the object store at all.',
+   'Sanitising object keys keeps every write inside the tenant namespace. Even a hostile filename cannot read or overwrite someone else\u2019s files.'),
+ chaos('c4', 'Chaos 4 · MinIO cluster offline', 'cChaosOutage',
+   'Scenario four: the storage cluster goes offline. This simulates MinIO being unreachable.',
+   'The service returns a clean HTTP 503, Service Unavailable. The circuit breaker opens, so further calls stop hammering a dead cluster, and a three second cooldown begins.',
+   'After the cooldown the breaker allows a trial request, and if storage is healthy again, normal traffic resumes. The worker never crashed, and the customer gets a clear retryable error.'),
+ { id: 'end', sec: 'c', title: 'Wrap-up', film: null, async run(g) {
+   await say('That is the full tour: five quest stages, four failure modes, and one principle. Fail safely, clean up completely, and never report success for partial work. The app is yours now.', g); } }
+];
+
+/* ---- UI / state machine ---- */
+$('igVoice').onchange = e => { chosenVoiceURI = e.target.value; }; fillVoices(); setTimeout(fillVoices, 800);
+const bar = $('igBar'); S.forEach(s => { const i = document.createElement('i'); i.className = s.sec; bar.appendChild(i); });
+function ui() {
+  $('igState').textContent = G.state; const s = S[Math.min(G.idx, S.length - 1)];
+  $('igTitle').textContent = `${G.idx + 1}/${S.length} · ${s.title}`; $('igMeta').textContent = filmRange(s.film);
+  [...bar.children].forEach((e, i) => { e.classList.toggle('done', i < G.idx); e.classList.toggle('cur', i === G.idx); });
+  const playing = G.state === 'GUIDED_PLAYBACK', stopped = G.state === 'PAUSED' || G.state === 'MANUAL_CONTROL' || G.state === 'RESUME_PENDING';
+  $('igPause').disabled = !playing; $('igTake').disabled = G.state === 'MANUAL_CONTROL'; $('igResume').disabled = !stopped;
+}
+function halt() { G.gen++; try { stopSpeech(); window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
+async function play() {
+  const g = ++G.gen; G.state = 'GUIDED_PLAYBACK'; ui();
+  try {
+    while (G.idx < S.length) { ui(); sceneIntro(S[G.idx]); await S[G.idx].run(g); chk(g); G.idx++; await sleep(500, g); }
+    G.state = 'COMPLETED'; G.idx = S.length - 1; hl(null); ptr.style.display = 'none'; ui();
+  } catch (e) { if (!(e instanceof Abort)) { console.error(e); G.state = 'PAUSED'; ui(); } }
+}
+function reconcile() { // inspect live state before resuming: skip quest scenes the user already completed
+  const s = S[G.idx]; if (s.sec === 'q' && s.q && currentQuestLevel > s.q) { const n = S.findIndex(x => x.sec === 'q' && x.q >= currentQuestLevel); if (n > -1) G.idx = n; else G.idx = S.findIndex(x => x.sec === 'c'); }
+}
+const begin = () => { if (G.state !== 'IDLE') return; $('igPanel').style.display = 'flex'; G.idx = 0; play(); };
+const lq = $('btnLaunchQuest'); if (lq) { lq.innerHTML = '\u{1F393} Start Guided Demo'; lq.addEventListener('click', () => { const w = setInterval(() => { const h = $('heroIntroScreen'); if (!h || h.classList.contains('hidden')) { clearInterval(w); setTimeout(begin, 400); } }, 200); }); }
+$('igLaunch').onclick = begin;
+$('igPause').onclick = () => { halt(); G.state = 'PAUSED'; ui(); };
+const takeOver = () => { if (G.state === 'MANUAL_CONTROL') return; halt(); hl(null); ptr.style.display = 'none'; sub.style.display = 'none'; G.state = 'MANUAL_CONTROL'; ui(); };
+$('igTake').onclick = takeOver;
+$('igResume').onclick = () => { G.state = 'RESUME_PENDING'; ui(); reconcile(); play(); };
+$('igReplay').onclick = () => { halt(); play(); };
+$('igSkip').onclick = () => { halt(); if (G.idx < S.length - 1) G.idx++; play(); };
+$('igRestart').onclick = () => { if (!confirm('Restart the guided demo from the beginning?')) return; halt(); G.idx = 0; play(); };
+// real user input during guided playback = immediate takeover (programmatic clicks are untrusted)
+['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, e => { if (e.isTrusted && G.state === 'GUIDED_PLAYBACK' && !e.target.closest('#igPanel')) takeOver(); }, true));
+
+const CH = ['cChaosDrop', 'cChaosLimit', 'cChaosTraversal', 'cChaosOutage'];
+CH.forEach(id => $(id).addEventListener('click', () => { if (!armed(id)) CH.filter(o => o !== id && armed(o)).forEach(o => $(o).click()); }, true));
+/* ---- remove SIEM log + narrator panels (elements stay in the DOM so app logic keeps working) ---- */
+document.querySelectorAll('.studio-panel').forEach(p => { if (/Narrator Voice Control|SIEM Diagnostic Log/.test((p.querySelector('.panel-headline') || {}).textContent || '')) p.style.display = 'none'; });
+/* ---- fullscreen ---- */
+const goFS = () => { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(() => {}); };
+$('igFS').onclick = goFS;
+const lq2 = $('btnLaunchQuest'); if (lq2) lq2.addEventListener('click', () => { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); });
+$('sAcc').onchange = e => { chosenAccent = e.target.value; cfg.acc = chosenAccent; chosenVoiceURI = ''; apply(); fillVoices(); if (G.state !== 'GUIDED_PLAYBACK') testVoice(); else $('sNote').textContent += '  (applies from the next sentence)'; };
+const testVoice = () => { if (!window.speechSynthesis) return; speechSynthesis.cancel(); const a = acc(); speakNarr(`Hi, I\u2019m your guide. This is how I sound in ${a === 'auto' ? 'my default' : ALAB[a]} English.`, G.gen); };
+$('sTest').onclick = () => { if (G.state === 'GUIDED_PLAYBACK') $('igPause').click(); testVoice(); };
+$('igVoice').addEventListener('change', () => { fillVoices(); if (G.state !== 'GUIDED_PLAYBACK') testVoice(); });
+if (cfg.acc) { chosenAccent = cfg.acc; $('sAcc').value = cfg.acc; } fillVoices(); setTimeout(fillVoices, 1200);
+/* ---- film-style architecture strip, scene banner, settings ---- */
+const ARCH = { intro: [['api', 'store', 'minio', 'db', 'vlm']], l1: [['api']], l2: [['api', 'db']], l3: [['api', 'store', 'minio', 'vlm']], l4: [['db', 'vlm']], l5: [['db'], [], ['db']], mob: [['api', 'store', 'minio', 'vlm']], cintro: [['api', 'store', 'minio']], end: [['api', 'store', 'minio', 'db', 'vlm'], [], ['api', 'store', 'minio', 'db', 'vlm']] };
+const FAILN = { c1: 'minio', c2: 'api', c3: 'store', c4: 'minio' };
+function archSet(on = [], fail = [], ok = []) {
+  const A = $('igArch'); A.classList.toggle('show', cfg.arch); const ns = [...A.querySelectorAll('.n')];
+  ns.forEach(n => { const k = n.dataset.n; n.classList.toggle('on', on.includes(k) && !fail.includes(k)); n.classList.toggle('fail', fail.includes(k)); n.classList.toggle('ok', ok.includes(k)); });
+  [...A.querySelectorAll('.l')].forEach((l, i) => l.classList.toggle('on', on.includes(ns[i].dataset.n) && on.includes(ns[i + 1].dataset.n)));
+}
+function sceneIntro(s) {
+  const b = $('igBanner'); b.textContent = s.title; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+  const a = ARCH[s.id] || (FAILN[s.id] ? [['api', 'store', 'minio']] : [[]]); archSet(...a);
+}
+const apply = () => { document.documentElement.style.setProperty('--igC', cfg.col); sub.style.fontSize = cfg.sz + 'px'; $('igArch').classList.toggle('show', cfg.arch && G.state !== 'IDLE'); try { localStorage.setItem('igCfg', JSON.stringify(cfg)); } catch (e) {} };
+$('igGear').onclick = () => { const o = $('igSet').classList.toggle('open'); $('igGear').setAttribute('aria-expanded', o); };
+const bind = (id, k, f = v => v, p = 'value') => { const e = $(id); e[p] = k === 'pm' || k === 'sz' ? String(cfg[k]) : cfg[k]; e.oninput = e.onchange = () => { cfg[k] = f(e[p]); apply(); }; };
+bind('sRate', 'rate', parseFloat); bind('sPm', 'pm', parseFloat); bind('sSz', 'sz', parseInt); bind('sCol', 'col'); bind('sSubs', 'subs', v => v, 'checked'); bind('sArch', 'arch', v => v, 'checked'); apply();
+})();
+</script>
 </body>
 </html>

@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 router = APIRouter()
 
 def get_state():
+    """Return the shared application state dictionary."""
     from app.main import app_state
     return app_state
 

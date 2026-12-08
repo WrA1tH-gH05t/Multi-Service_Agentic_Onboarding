@@ -167,6 +167,7 @@ def get_backend_services():
     return app_state
 
 def fetch_system_health() -> dict:
+    """Fetch backend health status from the API, falling back to degraded status."""
     try:
         resp = requests.get(f"{API_BASE}/health", timeout=3)
         if resp.status_code == 200:
