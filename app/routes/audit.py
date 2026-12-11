@@ -2,12 +2,26 @@
 
 import logging
 from typing import Optional
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 
 
 router = APIRouter()
 
 logger = logging.getLogger(__name__)
+
+
+def _require_audit_user(authorization: Optional[str]):
+    from app.main import app_state
+    auth = app_state.get("auth")
+    if not auth:
+        raise HTTPException(status_code=503, detail="Auth service unavailable.")
+    token = None
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+    user = auth.validate_token(token) if token else None
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    return user
 
 
 @router.get("/audit/logs")
@@ -16,8 +30,10 @@ async def get_audit_logs(
     application_id: Optional[str] = Query(None),
     event_type: Optional[str] = Query(None),
     limit: int = Query(default=100, ge=1, le=500),
+    authorization: Optional[str] = Header(None),
 ):
     """Get audit logs with optional filtering — alias for /audit/trail."""
+    _require_audit_user(authorization)
     from app.main import app_state
     db = app_state.get("database")
     if not db:

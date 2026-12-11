@@ -104,9 +104,9 @@ class PolicyService:
             for line in block.split('\n'):
                 line = line.strip()
                 if line.startswith('- **Version:**'):
-                    metadata['version'] = line.split(':')[1].strip()
+                    metadata['version'] = line.split(':', 1)[1].strip().lstrip('*').strip()
                 elif line.startswith('- **Date:**'):
-                    metadata['date'] = line.split(':')[1].strip()
+                    metadata['date'] = line.split(':', 1)[1].strip().lstrip('*').strip()
                 elif line.startswith('- **Purpose:**'):
                     metadata['purpose'] = line.split(':', 1)[1].strip()
         return metadata
@@ -247,7 +247,7 @@ class PolicyService:
                             score += 1
 
                 # Section path matches (e.g., query mentions "1.1")
-                if section.path in query.lower():
+                if section.path and re.search(rf"\b{re.escape(section.path)}\b", query.lower()):
                     score += 5
 
                 if score > 0:

@@ -25,7 +25,7 @@ DANGEROUS_SIGNATURES = [
     (b"PK\x03\x04", "ZIP / Office archive"),
     (b"Rar!\x1a\x07", "RAR archive"),
     (b"7z\xbc\xaf\x27\x1c", "7-Zip archive"),
-    (b"<!DOCTYPE", "HTML document"),
+    (b"<!doctype", "HTML document"),
     (b"<html", "HTML document"),
     (b"<?xml", "XML document"),
     (b"{\\rtf", "RTF document"),
@@ -39,7 +39,7 @@ def detect_file_type(content: bytes) -> Tuple[Optional[str], Optional[str]]:
 
     # Check for dangerous signatures first
     for sig, desc in DANGEROUS_SIGNATURES:
-        if content.startswith(sig) or (sig.startswith(b"<") and content.lstrip().lower().startswith(sig)):
+        if content.startswith(sig) or (sig.startswith(b"<") and content[:512].lstrip().lower().startswith(sig.lower())):
             return None, f"dangerous_or_unsupported:{desc}"
 
     # PDF: begins with %PDF-
@@ -107,6 +107,8 @@ def validate_file_content(
                 rect = page.rect
                 if rect.width <= 0 or rect.height <= 0:
                     return False, mime_type, format_name, "The PDF contains broken page dimensions."
+                if rect.width * rect.height > 20_000_000:
+                    return False, mime_type, format_name, "The PDF page dimensions exceed the maximum allowed size."
                 
                 # Test pixmap rendering on page 0 to ensure content stream is not corrupt
                 pix = page.get_pixmap(dpi=72)
@@ -123,15 +125,22 @@ def validate_file_content(
         try:
             buf = io.BytesIO(content)
             img = Image.open(buf)
+            if img.width * img.height > 25_000_000:
+                return False, mime_type, format_name, "Image dimensions exceed maximum allowed pixel count."
             img.verify()  # Verifies header and stream integrity
             
             # Re-open after verify() (PIL verify invalidates the image instance)
             buf.seek(0)
             img2 = Image.open(buf)
+            if getattr(img2, "n_frames", 1) > 20:
+                return False, mime_type, format_name, "Multi-frame image exceeds maximum allowed frame count."
             img2.load()  # Forces full raster decoding to catch truncated streams
             
             if img2.width <= 0 or img2.height <= 0:
                 return False, mime_type, format_name, "Image has invalid dimensions."
+        except Image.DecompressionBombError as e:
+            logger.warning(f"Image decompression bomb rejected: {e}")
+            return False, mime_type, format_name, "Image exceeds maximum allowed pixel count (decompression bomb)."
         except Exception as e:
             logger.warning(f"Image structural validation failed: {e}")
             return False, mime_type, format_name, f"Corrupted or broken image file: cannot decode image content ({type(e).__name__})."

@@ -98,7 +98,9 @@ class FileValidator:
 
     def sanitize_filename(self, filename: str) -> str:
         """Remove potentially dangerous characters and traversal sequences from filename."""
-        filename = filename.replace("..", "")
-        filename = filename.replace("\x00", "")
-        filename = filename.replace(" ", "_")
-        return filename
+        import os
+        import re
+        base = os.path.basename((filename or "").replace("\x00", "").replace("\\", "/"))
+        base = base.replace("..", "")
+        cleaned = re.sub(r"[^a-zA-Z0-9._-]", "_", base).strip("._")
+        return cleaned or "upload"

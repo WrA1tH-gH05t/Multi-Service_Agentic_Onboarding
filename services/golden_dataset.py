@@ -41,6 +41,8 @@ class GoldenDatasetService:
     def load(self, path: str) -> bool:
         """Load golden dataset from JSON file. Auto-detects format."""
         try:
+            self.entries = []
+            self._index = {}
             with open(path, "r", encoding="utf-8") as f:
                 self.dataset = json.load(f)
 
@@ -217,7 +219,9 @@ class GoldenDatasetService:
             extracted_value = extracted_fields.get(field_name, "")
             
             # Case-insensitive comparison
-            match = extracted_value.strip().lower() == golden_value.strip().lower()
+            ext_s = str(extracted_value).strip() if extracted_value is not None else ""
+            gold_s = str(golden_value).strip() if golden_value is not None else ""
+            match = bool(gold_s) and ext_s.lower() == gold_s.lower()
             if match:
                 matched += 1
             

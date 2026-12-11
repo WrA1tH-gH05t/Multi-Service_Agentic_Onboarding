@@ -289,7 +289,7 @@ async def require_storage_for_uploads(request: Request, call_next):
 # CORS middleware configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[o.strip() for o in os.environ.get("CORS_ORIGINS", "http://localhost:8501,http://localhost:3000,http://127.0.0.1:8501").split(",") if o.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

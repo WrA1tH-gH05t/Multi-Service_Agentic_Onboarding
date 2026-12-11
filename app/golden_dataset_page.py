@@ -25,11 +25,13 @@ Interconnections with Other Files:
 import streamlit as st
 import requests
 
-API_BASE = "http://localhost:8000/api/v1"
+import os
+API_BASE = os.environ.get("DOCINTAKE_API_BASE", "http://localhost:8000/api/v1")
 
 GOLDEN_PATH = "/golden-dataset"
 
 
+@st.cache_data(ttl=60)
 def _get(path, timeout=15):
     """
     Execute an HTTP GET request to the backend API.

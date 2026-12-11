@@ -13,8 +13,7 @@ logger = logging.getLogger(__name__)
 # Columns a caller may change through update_application / update_chat_session. Anything else is
 # refused. The old code accepted any attribute that existed on the model (hasattr), including
 # created_at, updated_at and relationship attributes such as `user` or `documents`.
-UPDATABLE_APPLICATION_FIELDS = {"status", "validation_result", "applicant_name", "required_documents",
-                                "collection_session_id"}
+UPDATABLE_APPLICATION_FIELDS = {"applicant_name", "collection_session_id"}
 UPDATABLE_CHAT_FIELDS = {"step", "selected_service", "applicant_name", "application_id",
                          "uploaded_documents", "required_documents", "collection_session_id"}
 ALLOWED_APPLICATION_STATUSES = {"incomplete", "processing", "complete", "needs_review", "rejected"}

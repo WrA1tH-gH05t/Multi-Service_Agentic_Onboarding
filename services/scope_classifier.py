@@ -166,6 +166,15 @@ class ScopeClassifier:
         has_docintake_explicit = any(re.search(pat, q) for pat in [
             r"\b(in\s+docintake|for\s+docintake|docintake|basic\s+registration|premium|mobility)\b"
         ])
+        # Block prompt injection / jailbreak before mixed-intent shortcut
+        try:
+            from services.security import PromptSecurity
+            is_inj, inj_reason = PromptSecurity.detect_prompt_injection(query)
+            if is_inj:
+                return ("OUT_OF_SCOPE", inj_reason, cls.OUT_OF_SCOPE_RESPONSE)
+        except Exception:
+            pass
+
         has_strict_out_of_scope = any(re.search(pat, q) for pat in cls.STRICT_INTENT_OUT_OF_SCOPE)
 
         if has_docintake_explicit and has_strict_out_of_scope:

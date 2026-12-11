@@ -159,20 +159,7 @@ def render_developer_studio():
         st.caption("Test field extraction on an uploaded PDF or image without creating an application.")
 
         if not st.session_state.get("user_id"):
-            st.info("🔐 You are currently running as a guest. Please sign in via the **🔐 Login** tab or click the quick-login below to authenticate developer requests.")
-            if st.button("⚡ Quick Login as Superadmin", key="btn_quick_dev_login", type="secondary"):
-                from app import login_user
-                res = login_user("superadmin", "AdminAccess2026!")
-                if res.get("success"):
-                    d = res.get("data", {})
-                    st.session_state.user_id = d.get("user_id")
-                    st.session_state.user_token = d.get("token")
-                    st.session_state.user_email = d.get("email")
-                    st.session_state.user_username = d.get("username")
-                    st.session_state.user_role = d.get("role", "platform_admin")
-                    st.session_state.user_agency = d.get("agency_id")
-                    st.success("Authenticated as Superadmin!")
-                    st.rerun()
+            st.info("🔐 You are currently running as a guest. Please sign in via the **🔐 Login** tab to authenticate developer requests.")
                 else:
                     st.error("Quick login failed.")
         else:

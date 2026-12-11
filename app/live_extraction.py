@@ -119,7 +119,7 @@ def process_document_live(
     elif "passport" in fname_lower:
         resolved_type = "passport"
         identification_method = "Keyword & Machine-Readable Pattern"
-    elif "license" in fname_lower or "licence" in fname_lower or "dl" in fname_lower or "driving" in fname_lower:
+    elif "license" in fname_lower or "licence" in fname_lower or re.search(r'(?:^|[_\-\s])dl(?:[_\-\s.]|$)', fname_lower) or "driving" in fname_lower:
         resolved_type = "driving_license"
         identification_method = "Licensing Authority & Permitted Category Pattern"
     elif "eid" in fname_lower or "national_id" in fname_lower or "id_card" in fname_lower or "emirates" in fname_lower:

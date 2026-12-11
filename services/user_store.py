@@ -43,16 +43,22 @@ class PersistentUserStore:
                         if email:
                             self._user_by_email[email] = uid
             except Exception:
+                try:
+                    os.replace(self.filepath, f"{self.filepath}.corrupt")
+                except OSError:
+                    pass
                 self._users = {}
                 self._user_by_name = {}
                 self._user_by_email = {}
                 self._user_by_id = {}
     
     def _save(self):
-        """Save all active user accounts and sessions to disk in JSON format."""
+        """Save all active user accounts and sessions to disk atomically in JSON format."""
         data = {uid: ua.to_dict() for uid, ua in self._users.items()}
-        with open(self.filepath, "w") as f:
+        tmp_path = f"{self.filepath}.tmp"
+        with open(tmp_path, "w") as f:
             json.dump(data, f, indent=2)
+        os.replace(tmp_path, self.filepath)
     
     def add_user(self, user_id: str, username: str, email: str, hashed_password: str, created_at=None, full_name=None, birthday=None, gender=None):
         """Add a new user with username and email and write changes immediately to disk."""

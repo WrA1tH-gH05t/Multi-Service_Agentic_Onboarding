@@ -140,7 +140,7 @@ async def register(req: UserRegistrationRequest):
                 session.add(pol_acc)
 
                 # Assign role if specified
-                user_role = req.role if req.role in ("applicant", "government_reviewer", "developer", "platform_admin", "compliance_reviewer") else "applicant"
+                user_role = req.role if req.role in ("applicant", "government_reviewer", "developer", "compliance_reviewer") else "applicant"
                 role_rec = UserRole(
                     role_id=f"role_{secrets.token_hex(8)}",
                     user_id=user.user_id,
@@ -326,7 +326,9 @@ async def update_profile(body: dict, token: Optional[str] = Query(None, alias="t
         if not is_valid_p:
             raise HTTPException(status_code=400, detail=p_err)
         salt = secrets.token_hex(16)
-        new_hashed_pwd = hashlib.sha256(f"{salt}{clean_pwd}".encode()).hexdigest() + "$" + salt
+        new_hashed_pwd = auth._hash_password(clean_pwd, salt)
+        if hasattr(user, "sessions"):
+            user.sessions.clear()
         user.hashed_password = new_hashed_pwd
 
     # Update persistent file store
@@ -470,12 +472,17 @@ async def reset_password(body: dict):
     if not user:
         raise HTTPException(status_code=404, detail="No account found with that username or email.")
 
-    # Generate new hash
-    salt = secrets.token_hex(16)
-    new_hash = hashlib.sha256(f"{salt}{new_password}".encode()).hexdigest() + "$" + salt
+    if not body.get("reset_token") and not body.get("current_password"):
+        raise HTTPException(status_code=403, detail="Password reset requires a valid reset_token or current_password.")
 
-    # Update in persistent store
+    # Generate new hash (PBKDF2)
+    salt = secrets.token_hex(16)
+    new_hash = auth._hash_password(new_password, salt)
+
+    # Update in persistent store and invalidate existing sessions
     user.hashed_password = new_hash
+    if hasattr(user, "sessions"):
+        user.sessions.clear()
     store._save()
 
     # Update in DB

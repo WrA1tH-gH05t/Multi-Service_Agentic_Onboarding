@@ -1,6 +1,6 @@
 """Data transfer and schema definitions for the Multi-Service Agentic Onboarding system."""
 
-from typing import List, Optional, Dict, Any
+from typing import List, Literal, Optional, Dict, Any
 from pydantic import BaseModel, Field
 
 
@@ -103,7 +103,7 @@ class UserRegistrationRequest(BaseModel):
     birthday: Optional[str] = None
     gender: Optional[str] = None
     accept_terms: bool = False  # Mandatory acceptance of Terms & Conditions
-    role: Optional[str] = "applicant"  # applicant | government_reviewer | developer | platform_admin
+    role: Optional[str] = "applicant"  # applicant | government_reviewer | developer
     agency_id: Optional[str] = None    # for government_reviewer role
 
 

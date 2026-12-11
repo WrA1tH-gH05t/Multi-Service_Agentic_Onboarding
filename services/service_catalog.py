@@ -240,7 +240,7 @@ class ServiceCatalogue:
 
         # Check fuzzy matching (any keyword in input)
         for keyword, svc_id in self._keyword_index.items():
-            if keyword in input_lower:
+            if re.search(rf'\b{re.escape(keyword)}\b', input_lower):
                 svc = self._services[svc_id]
                 if svc.status == ServiceStatus.AVAILABLE:
                     return (ServiceStatus.AVAILABLE, svc)

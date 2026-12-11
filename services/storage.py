@@ -594,7 +594,11 @@ class StorageService:
         if self.client is None:
             return f"unavailable ({self._last_error or 'not configured'})"
         try:
-            self.client.bucket_exists(self.bucket_name)
+            exists = self.client.bucket_exists(self.bucket_name)
+            if not exists:
+                self._connected = False
+                self._last_error = f"bucket {self.bucket_name} missing"
+                return f"unavailable ({self._last_error})"
             self._connected = True
             self._last_error = None
             return "healthy"
@@ -610,6 +614,15 @@ class StorageService:
             start = time.monotonic()
             exists = self.client.bucket_exists(self.bucket_name)
             latency_ms = round((time.monotonic() - start) * 1000, 2)
+            if not exists:
+                self._connected = False
+                self._last_error = f"bucket {self.bucket_name} missing"
+                return False, {
+                    "ready": False,
+                    "bucket": self.bucket_name,
+                    "bucket_exists": False,
+                    "ping_ms": latency_ms,
+                }
             self._connected = True
             self._last_error = None
             return True, {
@@ -725,6 +738,7 @@ class StorageService:
                 try:
                     data = self.download_file(old_key)
                     self.upload_file(data, new_key, metadata=meta)
+                    self.client.stat_object(self.bucket_name, new_key)
                     self.delete_file(old_key)
                     results["migrated"].append({"old_key": old_key, "new_key": new_key})
                     logger.info(f"Reorganized MinIO object: {old_key} -> {new_key}")

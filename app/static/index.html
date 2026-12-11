@@ -1428,7 +1428,7 @@
     <script type="text/babel">
         const { useState, useRef, useEffect, useCallback } = React;
 
-        const API_BASE = 'http://127.0.0.1:8000/api/v1';
+        const API_BASE = '/api/v1';
 
         // ---- In-chat application wizard cards (rendered inside chat messages, no page overlay) ----
         function WizardCardShell({ children }) {
@@ -3184,7 +3184,7 @@
                             docType,
                             filename: file.name,
                             extractedFields: checkData.extracted_fields || checkData.extractedFields || {},
-                            malwareScan: checkData.malware_scan || 'clean',
+                            malwareScan: checkData.malware_scan || 'pending',
                             malwareDetails: checkData.malware_details || '',
                             pdfValid: checkData.pdf_valid,
                             qualityScore: checkData.quality_score,
@@ -3226,7 +3226,7 @@
                                     docType: d.doc_type,
                                     filename: d.file_name,
                                     extractedFields: d.extracted_fields || {},
-                                    malwareScan: d.malware_scan || 'clean',
+                                    malwareScan: d.malware_scan || 'pending',
                                     malwareDetails: d.malware_details || '',
                                     pdfValid: d.pdf_valid,
                                     qualityScore: d.quality_score,
@@ -3503,7 +3503,7 @@
                             docType: d.doc_type,
                             filename: d.file_name,
                             extractedFields: d.extracted_fields || {},
-                            malwareScan: d.malware_scan || 'clean',
+                            malwareScan: d.malware_scan || 'pending',
                             pdfValid: d.pdf_valid,
                             qualityScore: d.quality_score,
                             isBlurry: d.is_blurry || false,

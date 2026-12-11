@@ -404,6 +404,7 @@ class WizardStateManager:
         session = self._get(session_id, user_id)
         if not session:
             return None
+        fields = fields or {}
         session.id_extraction = IDFieldExtraction(
             full_name=_first(fields, "full_name", "name"),
             national_id_number=_first(fields, "national_id_number", "id_number", "document_number"),
@@ -483,6 +484,6 @@ class WizardStateManager:
             "id_uploaded": primary is not None,
             "clarity_checked": session.id_clarity_check is not None,
             "id_validated": session.id_validation_status == IDValidationStatus.PASS,
-            "fields_confirmed": len(session.reviewed_fields),
+            "fields_confirmed": sum(1 for v in session.reviewed_fields.values() if v),
             "submitted": session.submitted_at is not None,
         }

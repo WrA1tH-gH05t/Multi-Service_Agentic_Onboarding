@@ -266,7 +266,7 @@ def classify_text_live(text_input: str) -> Dict[str, Any]:
             asyncio.set_event_loop(loop)
         model_response = loop.run_until_complete(gs.generate_response(text_input, system=sys_prompt))
     except Exception as e:
-        model_response = f"(Model response unavailable: {e})"
+        model_response = "(Model response unavailable)"
     wants_spa = bool(re.search(r'\bspa\b', normalized_text))
     
     if wants_spa:

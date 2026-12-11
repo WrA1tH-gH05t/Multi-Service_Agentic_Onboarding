@@ -45,7 +45,7 @@ class GenerationService:
     # Driving License specific field schema (Front & Back)
     DRIVING_LICENSE_SCHEMA = {
         "name": "Full name as printed on driving license",
-        "license_no": "License number (e.g. 5154695, 5058836)",
+        "license_no": "License number",
         "nationality": "Nationality / Country (e.g. India)",
         "date_of_birth": "Date of birth (DD/MM/YYYY)",
         "issue_date": "Issue date (DD/MM/YYYY)",
@@ -122,7 +122,7 @@ class GenerationService:
             if max(img.size) > max_dim:
                 ratio = max_dim / max(img.size)
                 new_size = (int(img.width * ratio), int(img.height * ratio))
-                img = Image.resize(new_size, Image.LANCZOS)
+                img = img.resize(new_size, Image.LANCZOS)
             buffered = io.BytesIO()
             img.save(buffered, format="PNG")
             return base64.b64encode(buffered.getvalue()).decode("utf-8"), False, 1
@@ -471,10 +471,11 @@ class GenerationService:
                         raw = result["message"]["content"]
                         cleaned = self._strip_thinking(raw).strip()
                         parsed = self._extract_json(cleaned)
-                        if parsed:
+                        if parsed and isinstance(parsed, dict):
                             results[page_num] = parsed
                             logger.info(f"Page {page_num} extraction successful: {len([k for k in parsed if k not in ['page_number', '_page_number']])} fields extracted")
                             break
+                    retries += 1
                 except Exception as e:
                     logger.warning(f"Page {page_num} extraction error: {e}")
                     retries += 1
@@ -772,7 +773,8 @@ class GenerationService:
             "{\n"
             '  "document_type": "passport|national_id|driving_license|visa|residence_permit|invoice|receipt|contract|utility_bill|bank_statement|pay_slip|employment_letter|medical_report|property_deed|insurance_certificate|qualifications|reference_letter|other",\n'
             '  "is_scanned": true|false,\n'
-            '  "confidence": 0.0\n'
+            '  "is_valid": true|false,\n'
+            '  "confidence": 0.0,\n'
             '  "reason": "Brief explanation of what this document is and why you classified it this way"\n'
             "}\n\n"
             "RULES:\n"

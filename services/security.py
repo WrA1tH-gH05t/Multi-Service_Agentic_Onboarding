@@ -157,15 +157,20 @@ class DocumentAccessControl:
     def get_user_role(db, user_id: str) -> Tuple[str, Optional[str]]:
         """Retrieve user's primary role and assigned agency_id from database or default to applicant."""
         if not db or not user_id:
-            return "applicant", None
+            return "", None
         try:
             with db.session_scope() as session:
                 from services.database import UserRole
-                role_record = session.query(UserRole).filter_by(user_id=user_id).first()
-                if role_record:
-                    return role_record.role_name, role_record.agency_id
+                roles = session.query(UserRole).filter_by(user_id=user_id).all()
+                if roles:
+                    # Deny-override: platform_admin / developer restrictions take precedence
+                    for r in roles:
+                        if r.role_name in ("platform_admin", "developer"):
+                            return r.role_name, r.agency_id
+                    return roles[0].role_name, roles[0].agency_id
         except Exception as e:
             logger.warning(f"Error checking user role for {user_id}: {e}")
+            return "", None
         return "applicant", None
 
     @classmethod
@@ -269,9 +274,9 @@ class DocumentAccessControl:
                     )
                     return False, "Access denied: Applicant or legal guardian has not provided active document review consent.", None
 
-                # Check Agency Scoping: Reviewer agency must match application designated agency
+                # Check Agency Scoping: Both agencies must be present and match
                 target_agency = consent.designated_agency if consent else child_consent.receiving_agency_id
-                if assigned_agency and target_agency and assigned_agency != target_agency:
+                if not assigned_agency or not target_agency or assigned_agency != target_agency:
                     cls._log_access_attempt(
                         db, document_id=document_id, application_id=app_id, user_id=user_id,
                         user_role=role_name, agency_id=assigned_agency, action=action,
@@ -286,8 +291,15 @@ class DocumentAccessControl:
                 )
                 return True, "Authorized government agency reviewer.", doc_dict
 
-            # 4. COMPLIANCE REVIEWER: Audit inspection permitted with logging
+            # 4. COMPLIANCE REVIEWER: Must have an assigned agency/assignment
             if role_name == "compliance_reviewer":
+                if not assigned_agency:
+                    cls._log_access_attempt(
+                        db, document_id=document_id, application_id=app_id, user_id=user_id,
+                        user_role=role_name, agency_id=None, action=action,
+                        access_granted=False, denial_reason="missing_compliance_assignment", ip_address=ip_address
+                    )
+                    return False, "Access denied: Compliance reviewer has no assigned agency.", None
                 cls._log_access_attempt(
                     db, document_id=document_id, application_id=app_id, user_id=user_id,
                     user_role=role_name, agency_id=assigned_agency, action=action,

@@ -1,5 +1,30 @@
 # CHANGELOG — Multi-Service Agentic Onboarding System
 
+## [v2.6.2] — 2026-12-11 (Bug Fixes)
+
+### Patch Updates & Bug Fixes
+- **Document Processing & Generation (`services/generation.py`, `services/file_validation.py`, `services/policy_service.py`, `services/golden_dataset.py`)**:
+  - Fixed `Image.resize(...)` call on class instead of instance (`img.resize(...)`), fixed infinite retry loop in `_extract_multi_page_fields`, fixed `validate_document` JSON schema comma and `is_valid` field, and removed golden-dataset example values from `DRIVING_LICENSE_SCHEMA`.
+  - Lowercased `<!doctype` and sliced `content[:512]` in `file_validation.py`, added PDF page dimension caps, image pixel caps, multi-frame TIFF limits, and explicit `Image.DecompressionBombError` handling.
+  - Fixed `split(':', 1)` + `.lstrip('*')` metadata parsing and word-boundary `section.path` matching in `policy_service.py`.
+  - Made `golden_dataset.py` `load()` idempotent and hardened `validate_extraction()` against `None`/non-string and empty golden values.
+- **Security, Repository, Classifier & Catalog (`services/security.py`, `services/repository.py`, `services/scope_classifier.py`, `services/service_catalog.py`)**:
+  - Enforced `assigned_agency` on `compliance_reviewer`, required matching non-empty agencies on `government_reviewer`, and made `get_user_role()` fail closed with `platform_admin`/`developer` deny-overrides.
+  - Removed `status`, `validation_result`, and `required_documents` from `UPDATABLE_APPLICATION_FIELDS` in `repository.py`.
+  - Added prompt-injection check before `MIXED_INTENT` in `scope_classifier.py` and word-boundary regex matching in `service_catalog.py`.
+- **Storage, Wizard, User Store & Validation (`services/storage.py`, `services/wizard.py`, `services/user_store.py`, `services/validation.py`)**:
+  - Fixed `check_connection()` / `readiness_probe()` when `bucket_exists()` is `False`, and verified `stat_object()` before deleting source in `reorganize_clustered_objects()`.
+  - Guarded `fields=None` in `wizard.py` `set_id_extraction()` and fixed `fields_confirmed` count in `get_summary()`.
+  - Made `user_store.py` `_save()` atomic via `os.replace()` and preserved corrupt files as `.corrupt`.
+  - Hardened `sanitize_filename()` in `services/validation.py` with `os.path.basename()` and character allowlist.
+- **Routes, Schemas, UI & Developer Studio (`app/routes/auth.py`, `app/routes/audit.py`, `app/schemas.py`, `app/main.py`, `app/live_extraction.py`, `app/developer_studio.py`, `app/classification_engine.py`, `app/golden_dataset_page.py`, `app/static/index.html`)**:
+  - Blocked `platform_admin` self-registration, switched `change_password`/`reset_password` to PBKDF2 with session invalidation, and required `reset_token` or `current_password` in `reset_password`.
+  - Added Bearer token authentication to `/audit/logs` in `app/routes/audit.py`.
+  - Replaced wildcard CORS `allow_origins=["*"]` with `CORS_ORIGINS` env config in `app/main.py` and fixed `"dl"` substring matching in `app/live_extraction.py`.
+  - Removed hard-coded superadmin credentials/Quick Login from `app/developer_studio.py`, removed raw exception leakage in `app/classification_engine.py`, added `@st.cache_data(ttl=60)` + `DOCINTAKE_API_BASE` in `app/golden_dataset_page.py`, and updated `API_BASE` (`/api/v1`) and `malware_scan` default (`'pending'`) in `app/static/index.html`.
+
+---
+
 ## [v2.6.0] — 2026-12-08 (Security Hardening, Extraction & Routing Fixes)
 
 ### Patch Updates & Bug Fixes
